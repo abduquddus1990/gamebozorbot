@@ -1,5 +1,6 @@
 import { GRID_COLS, GRID_ROWS } from './config';
 import { hashString, mulberry32 } from '../../shared/rng';
+import { applyWalls, wallsForLevel, wallsName, type WallDef } from './walls';
 
 export const HP_METAL = 255;
 
@@ -11,7 +12,7 @@ export interface LevelDef {
   palette: [string, string];
   hp2: number; // 2 zarbali g'isht ehtimoli
   hp3: number; // 3 zarbali g'isht ehtimoli
-  metalBars: number; // sinmaydigan metall to'siqlar soni
+  walls: WallDef[]; // sinmaydigan devor to'siqlar (walls.ts) — har darajada boshqa shakl
   speed: number; // to'p tezligi (birlik/soniya)
   paddleW: number;
   par: number; // 3-yulduz uchun maqsad vaqt (soniya)
@@ -68,16 +69,17 @@ export function makeLevels(): LevelDef[] {
   for (let n = 1; n <= LEVEL_COUNT; n++) {
     const pt = PATTERNS[(n - 1) % PATTERNS.length];
     const round = Math.floor((n - 1) / PATTERNS.length); // 0,1,2
+    const walls = wallsForLevel(n);
     out.push({
       id: n,
-      name: pt.name + (round ? ` ${round + 1}` : ''),
+      name: pt.name + (round ? ` ${round + 1}` : '') + (walls.length ? ` · ${wallsName(walls)}` : ''),
       pattern: pt.p,
       seed: n * 7919,
       palette: PALETTES[(n - 1) % PALETTES.length],
       // Ko'p zarbali g'ishtlar sekin oshadi: 30-darajada ~35% (avval ~70% edi)
       hp2: Math.min(0.25, 0.012 * Math.max(0, n - 5)),
       hp3: Math.min(0.1, 0.008 * Math.max(0, n - 15)),
-      metalBars: n < 6 ? 0 : n < 14 ? 1 : n < 22 ? 2 : 3,
+      walls,
       speed: Math.round(230 + n * 4.5),
       paddleW: Math.round(Math.max(40, 64 - n * 0.8)),
       par: 100 + n * 4,
@@ -98,7 +100,7 @@ export function makeDailyLevel(date: string): LevelDef {
     palette: PALETTES[Math.floor(r() * PALETTES.length)],
     hp2: 0.12,
     hp3: 0.03,
-    metalBars: 1 + Math.floor(r() * 2),
+    walls: wallsForLevel(8 + Math.floor(r() * 14)),
     speed: 300,
     paddleW: 52,
     par: 150,
@@ -130,7 +132,7 @@ function cellType(p: PatternName, c: number, r: number, rnd: () => number): numb
   switch (p) {
     case 'split': {
       // Videodagi kabi: o'rtada vertikal kanal, ikki tomonda ikki rang
-      if (Math.abs(c - mid) <= 1) {
+      if (Math.abs(c - mid) <= 0.5) {
         // Kanal o'rtasida ikkita oltin g'isht — "qopqoq"
         return Math.abs(r - GRID_ROWS * 0.47) < 1 ? 4 : 0;
       }
@@ -175,8 +177,8 @@ function cellType(p: PatternName, c: number, r: number, rnd: () => number): numb
       const inRot = Math.max(Math.abs(u + v), Math.abs(u - v)) / Math.SQRT2 < s;
       const d = Math.hypot(u, v);
       if (inSq || inRot) return d < 0.3 ? 4 : d < 0.36 ? 0 : 2;
-      const bx = Math.floor(c / 3);
-      const by = Math.floor(r / 3);
+      const bx = Math.floor(c / 2);
+      const by = Math.floor(r / 2);
       return (bx + by) % 2 === 0 ? 1 : 0;
     }
     case 'waves': {
@@ -202,8 +204,8 @@ function cellType(p: PatternName, c: number, r: number, rnd: () => number): numb
       return rnd() < 0.5 ? 2 : 0;
     }
     case 'checker': {
-      const bx = Math.floor(c / 4);
-      const by = Math.floor(r / 4);
+      const bx = Math.floor(c / 3);
+      const by = Math.floor(r / 3);
       return (bx + by) % 2 === 0 ? 1 : 2;
     }
   }
@@ -239,24 +241,20 @@ export function buildProcedural(def: LevelDef): BrickLayout {
     }
   }
 
-  addMetalBars(hp, color, def.metalBars, rnd);
-  return finalize(hp, color);
-}
-
-/** Gorizontal metall to'siqlar — har birida 2-3 ta teshik (o'tish yo'li) qoldiriladi. */
-function addMetalBars(hp: Uint8Array, color: Uint32Array, count: number, rnd: () => number): void {
-  for (let b = 0; b < count; b++) {
-    const row = Math.floor(GRID_ROWS * (0.25 + (0.5 * (b + 1)) / (count + 1)));
-    const gaps: number[] = [];
-    const gapCount = 2 + Math.floor(rnd() * 2);
-    for (let g = 0; g < gapCount; g++) gaps.push(Math.floor(rnd() * (GRID_COLS - 8)) + 4);
-    for (let c = 0; c < GRID_COLS; c++) {
-      if (gaps.some((g) => Math.abs(c - g) < 2)) continue;
-      const i = row * GRID_COLS + c;
+  // Devorlar. Birinchisi — "oldingi chiziq": undan pastdagi (taxta tomondagi) g'ishtlar olib tashlanadi,
+  // shunda to'p g'ishtga tegishidan OLDIN devorga uriladi va teshiklardan o'tishi kerak bo'ladi.
+  let front = -1;
+  def.walls.forEach((w, k) =>
+    applyWalls([w], (i, c) => {
       hp[i] = HP_METAL;
-      color[i] = METAL;
-    }
+      color[i] = c;
+      if (k === 0) front = Math.max(front, (i / GRID_COLS) | 0);
+    }),
+  );
+  if (front >= 0) {
+    for (let i = (front + 1) * GRID_COLS; i < hp.length; i++) if (hp[i] !== HP_METAL) hp[i] = 0;
   }
+  return finalize(hp, color);
 }
 
 function finalize(hp: Uint8Array, color: Uint32Array): BrickLayout {
@@ -266,7 +264,7 @@ function finalize(hp: Uint8Array, color: Uint32Array): BrickLayout {
 }
 
 /**
- * PNG rasmdan daraja: rasm to'r o'lchamiga (43x45) "nearest" bilan sig'diriladi.
+ * PNG rasmdan daraja: rasm to'r o'lchamiga (25x26) "nearest" bilan sig'diriladi.
  * Shaffof piksel = bo'sh, kulrang (#808080 atrofi) = metall, qolgani — o'sha rangdagi g'isht.
  * To'q piksellar (yorug'ligi past) 2-3 zarbali bo'ladi.
  */

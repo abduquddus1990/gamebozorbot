@@ -2,7 +2,7 @@ import { Sprite, Texture } from 'pixi.js';
 import { CELL, GRID_COLS, GRID_ROWS, GRID_X, GRID_Y } from '../config';
 import { HP_METAL, type BrickLayout } from '../levels';
 
-const PX = 8; // teksturada bitta katak = 8x8 piksel (7x7 g'isht + 1 piksel oraliq)
+const PX = 14; // teksturada bitta katak = 14x14 piksel (13x13 g'isht + 1 piksel oraliq)
 
 function abgr(rgb: number, f: number): number {
   const r = Math.min(255, ((rgb >> 16) & 255) * f) | 0;
@@ -118,9 +118,24 @@ export class Bricks {
       fill = abgr(this.color[i], HP_SHADE[h]);
       hi = h > 1 ? abgr(this.color[i], HP_SHADE[h] * 1.25) : fill;
     }
-    for (let y = 0; y < PX - 1; y++) {
+    const S = PX - 1;
+    const metal = h === HP_METAL;
+    const lo = h ? abgr(this.color[i], metal ? 0.55 : HP_SHADE[h] * 0.72) : 0;
+    for (let y = 0; y < S; y++) {
       const row = base + y * W;
-      for (let x = 0; x < PX - 1; x++) this.buf[row + x] = y === 0 && x === 0 && h ? hi : fill;
+      for (let x = 0; x < S; x++) {
+        let px = fill;
+        if (h) {
+          // bo'rtiq qirra: yuqori-chap yorug', past-o'ng soya
+          if (y === 0 || x === 0) px = metal ? hi : abgr(this.color[i], HP_SHADE[h] * 1.18);
+          else if (y === S - 1 || x === S - 1) px = lo;
+          // devor: o'rtada mix (parchin) — g'ishtdan aniq ajralib tursin
+          if (metal && Math.abs(x - S / 2 + 0.5) < 1.6 && Math.abs(y - S / 2 + 0.5) < 1.6) px = hi;
+          // ko'p zarbali g'isht: ichida kichik romb belgi
+          if (!metal && h > 1 && Math.abs(x - (S - 1) / 2) + Math.abs(y - (S - 1) / 2) === (h === 2 ? 3 : 2)) px = hi;
+        }
+        this.buf[row + x] = px;
+      }
     }
     // iflos sohani kengaytiramiz
     const px = c * PX;

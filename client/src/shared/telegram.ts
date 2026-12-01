@@ -61,6 +61,13 @@ function atLeast(v: string): boolean {
   }
 }
 
+/** Telefon tik holatdami (eni bo'yidan kichik). */
+export const isPortrait = (): boolean => window.innerHeight >= window.innerWidth;
+
+/** Telefon yoki planshet (kompyuterda yotiq oyna — odatiy holat, so'ramaymiz). */
+export const isMobile = (): boolean =>
+  tg ? tg.platform === 'android' || tg.platform === 'ios' : matchMedia('(pointer: coarse)').matches;
+
 export function initTelegram(bg: string): void {
   if (!tg) return;
   tg.ready();
@@ -74,7 +81,9 @@ export function initTelegram(bg: string): void {
     if (atLeast('8.0')) {
       // Faqat telefonlarda to'liq ekran (kompyuterda oyna kerak emas)
       if (tg.platform === 'android' || tg.platform === 'ios') tg.requestFullscreen?.();
-      tg.lockOrientation?.();
+      // Qulf faqat TIK holatda: lockOrientation() hozirgi holatni qulflaydi — yotiq bo'lsa yotiq qolib ketardi.
+      // Yotiq ochilsa — main.ts "telefonni buring" deb so'raydi va burilganda qulflaydi.
+      if (isPortrait()) tg.lockOrientation?.();
     }
   } catch (e) {
     console.warn('Telegram init', e);
@@ -118,6 +127,15 @@ export const telegram = {
     if (!tg || !atLeast('8.0')) return;
     tg.onEvent('deactivated', () => cb(false));
     tg.onEvent('activated', () => cb(true));
+  },
+
+  /** Hozirgi holatni (tik) qulflash — telefon burilsa ham Mini App aylanmaydi. Bot API 8.0+. */
+  lockPortrait(): void {
+    try {
+      if (tg && atLeast('8.0') && isPortrait()) tg.lockOrientation?.();
+    } catch {
+      /* eski versiya */
+    }
   },
 
   backButton(cb: (() => void) | null): void {

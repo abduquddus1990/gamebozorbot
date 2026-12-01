@@ -2,7 +2,7 @@
 import './shared/style.css';
 import { GAMES, findGame } from './games/registry';
 import type { GameHandle } from './games/types';
-import { inTelegram, initTelegram, telegram } from './shared/telegram';
+import { inTelegram, initTelegram, isMobile, isPortrait, telegram } from './shared/telegram';
 import { setMuted, suspendAudio, unlockAudio } from './shared/audio';
 import { settings } from './shared/storage';
 import { APP_NAME, CHOYXONA_URL } from './shared/env';
@@ -35,6 +35,7 @@ function boot(): void {
   telegram.onActiveChange((active) => {
     if (!active) onHide();
   });
+  watchOrientation();
 
   // Deep-link: t.me/<bot>/app?startapp=ball yoki ball_daily; brauzerda ?game=ball
   const raw = telegram.startParam || new URLSearchParams(location.search).get('game') || '';
@@ -43,6 +44,32 @@ function boot(): void {
   if (findGame(id)) void openGame(id, rest.join('_') || (legacyDaily ? 'daily' : ''));
   else showHub();
   window.__booted = true; // index.html dagi 12 soniyalik nazorat endi kerak emas
+}
+
+/**
+ * O'yinlar tik holat uchun qilingan. Mini App telefonni o'zi bura olmaydi (Telegram'da bunday buyruq yo'q),
+ * shuning uchun yotiq holatda o'yin pauza qilinadi va "telefonni buring" ko'rsatiladi; burilgach — tik holat qulflanadi.
+ */
+function watchOrientation(): void {
+  let shown = false;
+  const el = document.createElement('div');
+  el.className = 'rotate-hint';
+  el.innerHTML = '<div><div class="rotate-phone">📱</div><b>Telefonni tik holatga buring</b><small>O‘yin tik ekran uchun moslangan</small></div>';
+  const check = (): void => {
+    const need = isMobile() && !isPortrait();
+    if (need && !shown) {
+      document.body.appendChild(el);
+      shown = true;
+      onHide(); // o'yin pauzaga tushadi
+    } else if (!need && shown) {
+      el.remove();
+      shown = false;
+      telegram.lockPortrait();
+    }
+  };
+  window.addEventListener('resize', check);
+  window.addEventListener('orientationchange', () => setTimeout(check, 250));
+  check();
 }
 
 function onHide(): void {

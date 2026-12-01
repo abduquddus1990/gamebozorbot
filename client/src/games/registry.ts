@@ -11,7 +11,7 @@ export const GAMES: GameMeta[] = [
   {
     id: 'ball',
     title: 'Ball ×3 Breakout',
-    tagline: "Minglab g'isht, +3 va ×3 bonuslar",
+    tagline: "Yuzlab to'p, devorlar va 8 xil bonus",
     icon: '⚪️',
     accent: '#f26b5b',
     load: () => import('./ball'),

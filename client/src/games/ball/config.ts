@@ -5,14 +5,14 @@ export const WORLD_W = 360;
 export const WORLD_H = 720;
 
 // G'ishtlar to'ri
-// 43x45 = 1935 katak. Tarix: 87x90 (7830) -> 61x64 (3904) -> 43x45 (1935): har safar ~2 barobar kam.
-// Maydon o'lchami o'zgarmagan, faqat g'isht yiriklashgan.
-export const CELL = 8; // bitta g'isht = 8x8 birlik
-export const GRID_COLS = 43;
-export const GRID_ROWS = 45;
+// 25x26 = 650 katak. Tarix: 87x90 (7830) -> 61x64 (3904) -> 43x45 (1935) -> 25x26 (650).
+// Maydon o'lchami o'zgarmagan, faqat g'isht yiriklashgan (oxirgi qadamda maydoni ~3 barobar).
+export const CELL = 13.76; // bitta g'isht = 13.76x13.76 birlik
+export const GRID_COLS = 25;
+export const GRID_ROWS = 26;
 export const GRID_X = (WORLD_W - GRID_COLS * CELL) / 2; // 8
 export const GRID_Y = 44;
-export const GRID_BOTTOM = GRID_Y + GRID_ROWS * CELL; // 404
+export const GRID_BOTTOM = GRID_Y + GRID_ROWS * CELL; // ~401.8
 
 // Maydon devorlari (to'p shu chegaralardan qaytadi)
 export const WALL_L = GRID_X;
@@ -34,7 +34,7 @@ export const PADDLE_MIN_W = 34;
 export const BALL_R = 1.6;
 export const BALL_CAPACITY = 4000; // massivlar sig'imi (qattiq chegara)
 
-// Fizika: o'zgarmas qadam. 120 Hz da max tezlik 380 => qadam 3.2 < CELL (8), to'p g'ishtdan "o'tib ketmaydi"
+// Fizika: o'zgarmas qadam. 120 Hz da max tezlik 380 => qadam 3.2 < CELL (13.76), to'p g'ishtdan "o'tib ketmaydi"
 export const PHYSICS_HZ = 120;
 export const MAX_STEPS_PER_FRAME = 5;
 

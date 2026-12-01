@@ -576,3 +576,40 @@ body {
     transform: rotate(360deg);
   }
 }
+
+/* ------------------------------------------------------------ "telefonni buring" (yotiq holatda) */
+.rotate-hint {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  background: #121214f2;
+  color: var(--text);
+}
+.rotate-hint b {
+  display: block;
+  font-size: 20px;
+  margin-top: 12px;
+}
+.rotate-hint small {
+  display: block;
+  color: var(--muted);
+  margin-top: 6px;
+}
+.rotate-phone {
+  font-size: 56px;
+  animation: rotate-phone 1.6s ease-in-out infinite;
+}
+@keyframes rotate-phone {
+  0%,
+  30% {
+    transform: rotate(-90deg);
+  }
+  60%,
+  100% {
+    transform: rotate(0deg);
+  }
+}

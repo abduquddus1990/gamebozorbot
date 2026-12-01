@@ -168,6 +168,20 @@ Bot tugmalari, `/top <nom>`, reyting va profil yangi o'yinni avtomatik taniydi.
   "tuzoq". Endi yo'nalish chegaralanadi va 4 s hech bir g'ishtga tegilmasa to'plar biroz buriladi.
 - Avtopilot bilan: 30 daraja + kunlik jami 46 → 17 daqiqa, eng uzun daraja 5,7 → 1,1 daqiqa.
 
+### Ball: 3-o'zgarish (yirik g'isht, devorlar)
+
+- To'r 43×45 → **25×26** (650 katak; g'isht maydoni ~3 barobar katta, soni ~3 barobar kam).
+- **Devor to'siqlar** (`client/src/games/ball/walls.ts`): sinmaydi, g'ishtlarning oldida (taxta tomonda) turadi,
+  undan pastdagi g'ishtlar olib tashlanadi — to'p avval devorga uriladi va teshikdan/chetdan o'tishi kerak.
+  1-3 darajada yo'q; 13 xil shakl × 5 material (po'lat, bronza, tosh, firuza koshin, qora temir), har darajada boshqacha;
+  14-darajadan qalin, 22-dan ikkita shakl. Daraja nomida ko'rinadi (masalan "To'lqin 2 · Devor").
+- Avtopilot: 31 daraja jami 27 daqiqa, eng uzuni 2,3 daqiqa, tiqilib qolish yo'q.
+
+### Tik holat
+
+Telegram Mini App telefonni o'zi bura olmaydi. Shuning uchun: tik holatda ochilsa — tik holat qulflanadi
+(`lockOrientation`); yotiq ochilsa — o'yin pauza va "📱 Telefonni tik holatga buring", burilgach qulflanadi.
+
 ### Blok Puzzle
 
 - Rejimlar: cheksiz (serverda `level=1` — umumiy rekordlar) va kunlik (`level=0`, hamma uchun bir xil shakllar).
