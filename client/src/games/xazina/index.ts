@@ -9,6 +9,7 @@ import { inTelegram, telegram } from '../../shared/telegram';
 import { setMuted, sfx, suspendAudio, unlockAudio } from '../../shared/audio';
 import { settings } from '../../shared/storage';
 import { tashkentToday } from '../../shared/rng';
+import { isAdmin } from '../../shared/admin';
 import { deepLink } from '../../shared/env';
 import { bind, closeOverlay, esc, fmtNum, fmtTime, overlay, render, starsHtml } from '../../shared/ui';
 import type { GameContext, GameHandle, GameModule } from '../types';
@@ -431,7 +432,7 @@ class XazinaApp implements GameHandle {
       `<h3 class="xz-theme">${theme === 0 ? '🕌' : '🏰'} ${THEMES[theme]}</h3>
        <div class="grid">${LEVELS.filter((l) => l.theme === theme)
          .map((l) => {
-           const locked = l.id > p.unlocked;
+           const locked = l.id > p.unlocked && !isAdmin(); // admin uchun hammasi ochiq
            const s = p.stars[String(l.id)] ?? 0;
            return `<button class="tile xz-tile ${locked ? 'locked' : ''}" data-lvl="${l.id}" ${locked ? 'disabled' : ''}>
              <span class="num">${locked ? '🔒' : l.id}</span><span class="stars">${locked ? '' : starsHtml(s)}</span></button>`;
@@ -440,6 +441,7 @@ class XazinaApp implements GameHandle {
     render(
       this.ui,
       `<div class="head"><button class="icon" data-act="back">‹</button><h2>Darajalar</h2></div>
+       ${isAdmin() ? '<p class="muted">👑 Admin: barcha darajalar ochiq</p>' : ''}
        ${section(0)}${section(1)}`,
     );
     (this.ui.firstElementChild as HTMLElement).setAttribute('style', this.bg(0));

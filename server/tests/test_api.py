@@ -136,6 +136,16 @@ async def test_api() -> None:
         r = await client.get("/api/me", headers=hdr(1, "Ali"))
         me = await r.json()
         assert me["games"]["ball"]["stars"] == 3 and me["games"]["ball"]["plays"] == 1, me
+        assert me["admin"] is False  # ADMIN_IDS bo'sh
+
+        # ADMIN_IDS da bo'lsa — admin: true (Mini App'da barcha darajalar ochiladi)
+        admin_client = TestClient(TestServer(create_app(replace(cfg, admin_ids={1}), db)))
+        await admin_client.start_server()
+        try:
+            assert (await (await admin_client.get("/api/me", headers=hdr(1, "Ali"))).json())["admin"] is True
+            assert (await (await admin_client.get("/api/me", headers=hdr(2, "Vali"))).json())["admin"] is False
+        finally:
+            await admin_client.close()
         print("✓ api")
     finally:
         await client.close()

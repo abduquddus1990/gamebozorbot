@@ -9,6 +9,7 @@ import { inTelegram, telegram } from '../../shared/telegram';
 import { setMuted, suspendAudio, unlockAudio } from '../../shared/audio';
 import { settings } from '../../shared/storage';
 import { tashkentToday } from '../../shared/rng';
+import { isAdmin } from '../../shared/admin';
 import { deepLink } from '../../shared/env';
 import { bind, closeOverlay, esc, fmtNum, fmtTime, overlay, render, starsHtml } from '../../shared/ui';
 import type { GameContext, GameHandle, GameModule } from '../types';
@@ -124,7 +125,7 @@ class BallApp implements GameHandle {
     telegram.backButton(this.showMenu);
     const p = progress.data;
     const tiles = LEVELS.map((l) => {
-      const locked = l.id > p.unlocked;
+      const locked = l.id > p.unlocked && !isAdmin(); // admin uchun hammasi ochiq
       const s = p.stars[String(l.id)] ?? 0;
       return `<button class="tile ${locked ? 'locked' : ''}" data-lvl="${l.id}" ${locked ? 'disabled' : ''}>
         <span class="num">${locked ? '🔒' : l.id}</span>
@@ -134,6 +135,7 @@ class BallApp implements GameHandle {
     render(
       this.ui,
       `<div class="head"><button class="icon" data-act="back">‹</button><h2>Darajalar</h2></div>
+       ${isAdmin() ? '<p class="muted">👑 Admin: barcha darajalar ochiq</p>' : ''}
        <div class="grid">${tiles}</div>`,
     );
     bind(this.ui, { back: this.showMenu });

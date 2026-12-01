@@ -170,8 +170,11 @@ async def post_log(request: web.Request) -> web.Response:
 
 async def get_me(request: web.Request) -> web.Response:
     user = request["user"]
-    games = await request.app[DB_KEY].profile(int(user["id"]))
-    return web.json_response({"name": user.get("first_name") or user.get("username") or "", "games": games})
+    uid = int(user["id"])
+    games = await request.app[DB_KEY].profile(uid)
+    # admin: ADMIN_IDS dagilar — Mini App'da barcha darajalar ochiq (o'yinni to'liq ko'rib chiqish uchun)
+    admin = uid in request.app[CFG_KEY].admin_ids
+    return web.json_response({"name": user.get("first_name") or user.get("username") or "", "games": games, "admin": admin})
 
 
 # ---------------------------------------------------------------------- ilova

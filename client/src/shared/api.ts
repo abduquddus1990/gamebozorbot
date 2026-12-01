@@ -25,6 +25,7 @@ export interface Board {
 }
 
 export interface Profile {
+  admin?: boolean;
   name: string;
   games: Record<string, { plays: number; best: number; stars: number }>;
 }

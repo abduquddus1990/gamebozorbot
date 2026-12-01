@@ -7,6 +7,7 @@ import { setMuted, suspendAudio, unlockAudio } from './shared/audio';
 import { settings } from './shared/storage';
 import { APP_NAME, CHOYXONA_URL } from './shared/env';
 import { bind, esc, render } from './shared/ui';
+import { refreshAdmin } from './shared/admin';
 
 declare global {
   interface Window {
@@ -26,6 +27,7 @@ function boot(): void {
   initTelegram('#121214');
   setMuted(settings.data.muted);
   void settings.syncCloud().then(() => setMuted(settings.data.muted));
+  void refreshAdmin();
 
   document.addEventListener('visibilitychange', () => {
     if (document.hidden) onHide();
