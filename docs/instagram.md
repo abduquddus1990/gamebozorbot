@@ -3,7 +3,15 @@
 Rasmlar: `docs/screens/` (1080×1920 — Stories va Reels o'lchami). Postga 4:5 kerak bo'lsa, Instagram'ning o'zida kesib olinadi.
 
 Havola hamma joyda bitta: **https://t.me/GamebozorBot**
-(BotFather'da `/newapp` qilingach, o'yinga to'g'ridan-to'g'ri havolalar ham ishlaydi: `t.me/GamebozorBot/app?startapp=xazina`.)
+To'g'ridan-to'g'ri o'yinga olib boradigan havolalar (Reels izohi, Stories "Link" stikeri uchun):
+
+| Havola | Nima ochiladi |
+|---|---|
+| `https://t.me/GamebozorBot/app` | O'yinlar katalogi |
+| `https://t.me/GamebozorBot/app?startapp=ball` | Ball ×3 Breakout |
+| `https://t.me/GamebozorBot/app?startapp=xazina` | Samarqand Xazinasi |
+| `https://t.me/GamebozorBot/app?startapp=blocks` | Blok Puzzle |
+| `https://t.me/GamebozorBot/app?startapp=xazina_daily` | Xazina — bugungi challenge |
 
 ---
 
