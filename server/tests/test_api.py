@@ -1,0 +1,148 @@
+"""Ishga tushirish: cd server && python -m tests.test_api"""
+
+import asyncio
+import json
+import tempfile
+import time
+from dataclasses import replace
+from pathlib import Path
+
+from aiohttp.test_utils import TestClient, TestServer
+
+from app.api import create_app, tashkent_day
+from app.auth import AuthError, sign_init_data, verify_init_data
+from app.config import Config
+from app.db import DB
+
+TOKEN = "123456:TEST-token"
+
+
+def init_data(uid: int, name: str, age: int = 0) -> str:
+    return sign_init_data(
+        {"auth_date": str(int(time.time()) - age), "user": json.dumps({"id": uid, "first_name": name}), "query_id": "x"},
+        TOKEN,
+    )
+
+
+def hdr(uid: int, name: str) -> dict:
+    return {"X-Telegram-Init-Data": init_data(uid, name)}
+
+
+def test_auth() -> None:
+    assert verify_init_data(init_data(7, "Ali"), TOKEN)["id"] == 7
+    for bad in (init_data(7, "Ali").replace("Ali", "Vali"), init_data(7, "Ali", age=200_000), ""):
+        try:
+            verify_init_data(bad, TOKEN)
+            raise AssertionError("xato qabul qilindi")
+        except AuthError:
+            pass
+    print("✓ auth")
+
+
+async def test_api() -> None:
+    tmp = Path(tempfile.mkdtemp())
+    cfg = replace(Config(), bot_token=TOKEN, db_path=tmp / "t.db", dev_allow_no_auth=False, allowed_origins=())
+    db = DB(cfg.db_path)
+    await db.open()
+    client = TestClient(TestServer(create_app(cfg, db)))
+    await client.start_server()
+    try:
+        r = await client.get("/api/leaderboard?game=ball&level=1")
+        assert r.status == 401
+
+        ok = {"game": "ball", "level": 1, "score": 5000, "timeMs": 60000, "stars": 3, "cleared": 1}
+        r = await client.post("/api/score", json=ok, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        assert (await r.json())["rank"] == 1
+
+        r = await client.post("/api/score", json=ok, headers=hdr(1, "Ali"))
+        assert r.status == 429  # juda tez
+
+        r = await client.post("/api/score", json={**ok, "score": 9000}, headers=hdr(2, "Vali"))
+        assert (await r.json())["rank"] == 1
+
+        bads = (
+            {**ok, "stars": 3, "cleared": 0.3},
+            {**ok, "score": 299_000, "timeMs": 4000},
+            {**ok, "level": 99},
+            {**ok, "game": "yoq"},
+            {**ok, "game": None},
+        )
+        for k, bad in enumerate(bads):
+            r = await client.post("/api/score", json=bad, headers=hdr(100 + k, "Cheat"))
+            assert r.status == 400, (bad, r.status)
+
+        r = await client.get("/api/leaderboard?game=ball&level=1", headers=hdr(1, "Ali"))
+        data = await r.json()
+        assert [x["name"] for x in data["top"]] == ["Vali", "Ali"], data
+        assert data["me"]["rank"] == 2
+
+        r = await client.get("/api/leaderboard?game=boshqa&level=1", headers=hdr(1, "Ali"))
+        assert r.status == 400
+
+        day = tashkent_day()
+        await asyncio.sleep(2.05)
+        r = await client.post("/api/score", json={**ok, "level": 0, "daily": day, "score": 700}, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        r = await client.post("/api/score", json={**ok, "level": 0, "daily": "2020-01-01"}, headers=hdr(2, "Vali"))
+        assert r.status == 400
+        r = await client.get(f"/api/leaderboard?game=ball&daily={day}", headers=hdr(2, "Vali"))
+        data = await r.json()
+        assert data["top"][0]["name"] == "Ali" and data["me"] is None
+
+        # Blok Puzzle: cheksiz (level=1) va kunlik
+        await asyncio.sleep(2.05)
+        blk = {"game": "blocks", "level": 1, "score": 1500, "timeMs": 120_000, "stars": 0, "cleared": 0}
+        r = await client.post("/api/score", json=blk, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        for k, bad in enumerate((
+            {**blk, "level": 2},  # darajalar yo'q
+            {**blk, "score": 50_000, "timeMs": 10_000},  # juda tez
+            {**blk, "level": 1, "daily": day},  # kunlik faqat level=0
+        )):
+            r = await client.post("/api/score", json=bad, headers=hdr(200 + k, "Cheat"))
+            assert r.status == 400, (bad, r.status)
+        r = await client.post("/api/score", json={**blk, "level": 0, "daily": day, "score": 800}, headers=hdr(2, "Vali"))
+        assert r.status == 200, await r.text()
+        r = await client.get(f"/api/leaderboard?game=blocks&daily={day}", headers=hdr(2, "Vali"))
+        assert (await r.json())["me"]["rank"] == 1
+        r = await client.get("/api/leaderboard?game=blocks&level=1", headers=hdr(1, "Ali"))
+        assert (await r.json())["top"][0]["score"] == 1500
+        r = await client.get("/api/leaderboard?game=blocks&level=2", headers=hdr(1, "Ali"))
+        assert r.status == 400
+
+        # Samarqand Xazinasi
+        await asyncio.sleep(2.05)
+        xz = {"game": "xazina", "level": 5, "score": 8000, "timeMs": 90_000, "stars": 3, "cleared": 0}
+        r = await client.post("/api/score", json=xz, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        for k, bad in enumerate(({**xz, "level": 31}, {**xz, "score": 500_000}, {**xz, "score": 90_000, "timeMs": 5_000})):
+            r = await client.post("/api/score", json=bad, headers=hdr(300 + k, "Cheat"))
+            assert r.status == 400, (bad, r.status)
+
+        # Mini App xatolari: imzosiz ham qabul qilinadi, imzo bo'lsa foydalanuvchi aniqlanadi
+        r = await client.post("/api/log", json={"kind": "boot", "message": "yuklanmadi", "platform": "android", "tgVersion": "8.0"})
+        assert r.status == 200, await r.text()
+        r = await client.post("/api/log", json={"kind": "error", "message": "x" * 5000, "initData": init_data(1, "Ali")})
+        assert r.status == 200
+        errs = await db.recent_client_errors()
+        assert errs[0]["user_id"] == 1 and len(errs[0]["message"]) == 500 and errs[1]["user_id"] is None, errs
+        for _ in range(10):
+            r = await client.post("/api/log", json={"message": "spam"})
+        assert r.status == 429  # bitta IP dan daqiqasiga 10 tadan ko'p emas
+        r = await client.post("/api/log", data="emas json")
+        assert r.status in (400, 429)
+
+        r = await client.get("/api/me", headers=hdr(1, "Ali"))
+        me = await r.json()
+        assert me["games"]["ball"]["stars"] == 3 and me["games"]["ball"]["plays"] == 1, me
+        print("✓ api")
+    finally:
+        await client.close()
+        await db.close()
+
+
+if __name__ == "__main__":
+    test_auth()
+    asyncio.run(test_api())
+    print("Hammasi o'tdi ✅")

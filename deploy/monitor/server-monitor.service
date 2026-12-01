@@ -1,0 +1,9 @@
+[Unit]
+Description=Server kuzatuvi (botlar, saytlar, SSL, xotira) — muammo bo'lsa Telegram xabar
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=ubuntu
+ExecStart=/bin/bash /home/ubuntu/games-hub/deploy/monitor/monitor.sh
+Nice=10

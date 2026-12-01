@@ -1,0 +1,17 @@
+[Unit]
+Description=O'yin Markaz (Telegram bot + API)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+User=ubuntu
+WorkingDirectory=/home/ubuntu/games-hub/server
+ExecStart=/home/ubuntu/games-hub/server/.venv/bin/python main.py
+Restart=always
+RestartSec=5
+# 1 GB'li serverda boshqa botlarga xalaqit bermasin
+MemoryMax=250M
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,222 @@
+# O'yin Markaz — Telegram ichidagi o'yinlar
+
+**O'ynash: [@GamebozorBot](https://t.me/GamebozorBot)** — botni oching va "🎮 O'yinlar" tugmasini bosing. Hech narsa yuklab olinmaydi.
+
+| Ball ×3 Breakout | Samarqand Xazinasi | Blok Puzzle |
+|:---:|:---:|:---:|
+| <img src="docs/screens/02-ball.png" width="230" alt="Ball ×3 Breakout"> | <img src="docs/screens/04-xazina-registon.png" width="230" alt="Samarqand Xazinasi"> | <img src="docs/screens/06-blok.png" width="230" alt="Blok Puzzle"> |
+| Bonuslarni ushlab, to'plarni yuzlabga ko'paytiring va g'ishtlarni buzing. 30 daraja. | Registon va Buxoro fonida match-3: toshlar, sandiqlar, zanjirlar. 30 daraja. | 8×8 maydon, 3 ta shakl, qator va ustunlarni to'ldirib o'chiring. |
+
+Har bir o'yinda kunlik challenge va reyting bor. Natijalar Telegram akkauntingizga bog'lanadi.
+
+---
+
+## Dasturchilar uchun
+
+### O'yin Markaz — bitta bot, bitta Mini App, ichida bir nechta o'yin
+
+Foydalanuvchi botda **🎮 O'yinlar** tugmasini bosadi → katalog ochiladi → o'yinni tanlaydi.
+Har bir o'yin alohida JS fayl bo'lib, **faqat tanlanganda** yuklanadi (katalog ~5 KB, darhol ochiladi).
+O'yinlar:
+- **Ball ×3 Breakout** — to'plarni ko'paytirib g'isht buzish (PixiJS/WebGL, ~105 KB).
+- **Blok Puzzle** — 8×8 maydon, 3 ta shakl, qator/ustunni to'ldirib o'chirish (Canvas 2D, ~7 KB).
+- **Samarqand Xazinasi** — match-3: 30 daraja (Registon, Buxoro), sandiq/zanjir, maxsus toshlar, 4 ta bepul yordamchi (Canvas 2D).
+
+```
+games-hub/
+├─ client/                     Mini App (TypeScript + Vite)
+│  ├─ .env.example             ✏️ ochiq sozlamalar (bot havolasi)
+│  └─ src/
+│     ├─ main.ts               KATALOG: o'yinlar ro'yxati, ochish/yopish, deep-link
+│     ├─ shared/               hamma o'yinga umumiy: telegram, api, ovoz, saqlash, UI, stil
+│     └─ games/
+│        ├─ types.ts           o'yin "shartnomasi": mount() / destroy() / onHide()
+│        ├─ registry.ts        ← YANGI O'YIN SHU YERGA QO'SHILADI
+│        ├─ ball/              Ball ×3 Breakout (PixiJS/WebGL)
+│        └─ blocks/            Blok Puzzle (Canvas 2D): logic.ts — sof mantiq, index.ts — ekran
+├─ server/                     bitta bot + bitta API (Python: aiogram 3, aiohttp, SQLite)
+│  ├─ .env.example             ✏️ MAXFIY sozlamalar (token)
+│  ├─ app/games.py             ← har o'yinning natija tekshiruv qoidalari
+│  └─ tests/test_api.py
+└─ deploy/                     nginx, systemd (gamehub.service), setup.sh, update.sh
+```
+
+---
+
+## 🔐 O'zing to'ldiradigan maxfiy va shaxsiy ma'lumotlar
+
+Kodda **hech qanday token yo'q**. Faqat shu 2 ta faylni o'zing yaratib, to'ldirasan:
+
+### 1) `server/.env` — MAXFIY (GitHub'ga yuklanmaydi)
+
+```bash
+cd server
+copy .env.example .env        # Linux: cp .env.example .env
+```
+
+| Qator | Nima yoziladi | Qayerdan olinadi |
+|---|---|---|
+| `BOT_TOKEN=` | Yangi botning tokeni | @BotFather → `/newbot` (yoki `/mybots` → API Token) |
+| `WEBAPP_URL=` | `https://sening-subdomen.duckdns.org` (oxirida `/` yo'q) | DuckDNS'da yangi subdomen |
+| `ADMIN_IDS=` | O'z Telegram ID'ing (vergul bilan bir nechta) | @userinfobot |
+
+### 2) `client/.env` — ochiq (brauzerga boradi, token YOZILMAYDI)
+
+```bash
+cd client
+copy .env.example .env        # Linux: cp .env.example .env
+```
+
+| Qator | Nima yoziladi |
+|---|---|
+| `VITE_BOT_APP_URL=` | `https://t.me/<bot_username>/app` (pastdagi BotFather 3-qadamdan keyin) |
+| `VITE_CHOYXONA_URL=` | `https://t.me/BuraKartaBot` — katalogdagi Choyxona kartochkasi (bo'sh = ko'rinmaydi) |
+| `VITE_APP_NAME=` | Katalog nomi (ixtiyoriy) |
+
+> ⚠️ `.env` fayllar `.gitignore` da — `git add .` qilsang ham GitHub'ga ketmaydi. Tokenni chatga, skrinshotga, kodga yozma.
+> Token tasodifan oshkor bo'lsa: @BotFather → `/revoke` → yangisini `server/.env` ga yoz.
+
+---
+
+## 1. Kompyuterda ishga tushirish (VS Code)
+
+Kerak: Node.js 20+, Python 3.11+.
+
+```bash
+# 1-terminal — server (token bo'lmasa ham ishlaydi: faqat API, bot o'chiq)
+cd server
+python -m venv .venv
+.venv\Scripts\activate                  # Linux/Mac: source .venv/bin/activate
+pip install -r requirements.txt
+#   server/.env da lokal sinov uchun: DEV_ALLOW_NO_AUTH=1
+python -m tests.test_api
+python main.py
+
+# 2-terminal — Mini App
+cd client
+npm install
+npm run dev
+```
+
+`http://localhost:5173` — katalog. `http://localhost:5173/?game=ball` — to'g'ridan-to'g'ri Ball.
+Telefonda: bitta Wi-Fi'da `npm run dev` ko'rsatgan `Network: http://192.168.x.x:5173` manzilni och.
+
+Dev rejimida brauzer konsolida (Ball ochiq paytda):
+```js
+__game.autopilot = true   // o'zi o'ynaydi — reklama videosi yozish uchun
+__game.apply(1)           // ×3 bonus (0 = +3, 2 = kengaytirish, 3 = olov, 4 = jon)
+```
+
+## 2. BotFather sozlamalari (yangi bot)
+
+1. `/newbot` → nom va username → **token** → `server/.env`.
+2. `/mybots` → bot → **Bot Settings → Configure Mini App → Enable Mini App** → URL: `WEBAPP_URL` dagi manzil.
+   Bu "Main Mini App" — bot profilida katta **Launch** tugmasi chiqadi.
+3. `/newapp` → shu bot → sarlavha, tavsif, rasm (640×360) → URL: o'sha manzil → qisqa nom: **`app`**.
+   Havola: `https://t.me/<bot>/app` → `client/.env` dagi `VITE_BOT_APP_URL`.
+4. To'g'ridan-to'g'ri o'yin havolalari (reklama uchun):
+   - `https://t.me/<bot>/app?startapp=ball` — darhol Ball
+   - `https://t.me/<bot>/app?startapp=ball_daily` — Ball kunlik challenge
+
+Menyu tugmasi (🎮 O'yinlar) va buyruqlar (`/start`, `/top ball`, admin uchun `/stats`) bot ishga tushganda avtomatik o'rnatiladi.
+
+## 3. Serverga joylash (bot-server)
+
+Band portlar: 8080 Gamebozor, 8088 Uzumbot, 3001 Choyxona → bu loyiha **8090**.
+
+```bash
+cd ~ && git clone <repo> games-hub && cd games-hub
+cp client/.env.example client/.env && nano client/.env            # VITE_BOT_APP_URL
+DOMAIN=sening-subdomen.duckdns.org bash deploy/setup.sh            # 1-marta server/.env yaratadi va to'xtaydi
+nano server/.env                                                   # BOT_TOKEN, ADMIN_IDS
+DOMAIN=sening-subdomen.duckdns.org bash deploy/setup.sh            # to'liq o'rnatish
+```
+
+Yangilash: `bash deploy/update.sh` (test yoki build o'tmasa — eski versiya ishlashda qoladi).
+Loglar: `journalctl -u gamehub -f`. RAM: ~160 MB (`MemoryMax=250M`).
+
+> Agar shu bot avval `ball-breakout` sifatida o'rnatilgan bo'lsa: `sudo systemctl disable --now breakout`
+> va `sudo rm /etc/nginx/sites-enabled/breakout` — aks holda bitta token ikki joyda ishlab, "Conflict" xatosi chiqadi.
+
+## 4. Yangi o'yin qo'shish (4 qadam)
+
+1. `client/src/games/<nom>/index.ts` — `mount(ctx)` funksiyasini eksport qil, u `{ destroy(), onHide() }` qaytarsin
+   (namuna: `games/ball/index.ts`). Canvas'ni `ctx.stage` ga, ekranlarni `ctx.ui` ga chiz, chiqishda `ctx.exit()`.
+2. `client/src/games/registry.ts` — yozuv qo'sh: `load: () => import('./<nom>')`.
+3. `server/app/games.py` — `GAMES` ga shu `id` bilan qoidalar (max level, max ball...).
+4. Natija yuborish: `api.submitScore({ game: '<nom>', ... })`, reyting: `api.leaderboard('<nom>', ...)`.
+
+Bot tugmalari, `/top <nom>`, reyting va profil yangi o'yinni avtomatik taniydi.
+
+### Ball: daraja davomiyligi (2026-12-01 dagi o'zgarish)
+
+- To'r 87×90 → **61×64** (g'ishtlar ~2 barobar kam, maydon o'lchami o'zgarmagan) — `config.ts` → `CELL`, `GRID_*`.
+- Ko'p zarbali g'ishtlar sekinroq oshadi (30-darajada ~35%, avval ~70%) — `levels.ts` → `hp2`, `hp3`.
+- Qolgan g'ishtlar 96% da "eriydi" (avval 98,5%) — `WIN_THRESHOLD`. Server 95% dan kamini qabul qilmaydi.
+- **Avtomatik yordam**: 8 soniya davomida 3 tadan ko'p to'p bo'lmasa — platformadan o'zi +3 uchadi
+  (`HELP_AFTER`, `HELP_MAX_BALLS`). Kafolatlangan +3 bonus har 14 g'ishtda (`POWERUP_PITY`, avval 22).
+- Avtopilot bilan o'lchov (30 daraja + kunlik): jami 94 → 46 daqiqa, eng uzun daraja 19,6 → 5,7 daqiqa.
+
+### Ball: 2026-12-01 dagi ikkinchi o'zgarish
+
+- To'r 61×64 → **43×45** (1935 katak; boshlang'ich 87×90 dan 4 barobar kam).
+- Bonus **har 10-g'ishtda** tushadi (`DROP_EVERY`) — jami g'ishtlarning o'ndan biri.
+- Yangi bonuslar: **→←** taxta kichrayadi (salbiy), **÷2** to'plar yarmi yo'qoladi (salbiy),
+  **U (magnit)** — to'plar taxtaga yopishadi, barmoqni qo'yib yuborsang (yoki 8 s dan keyin) hammasi birga uchadi.
+  Qaysi bonus tushishi to'plar soniga bog'liq: kam bo'lsa — ko'proq +3/×3, minglab bo'lsa — ko'proq salbiy va magnit.
+- Tuzatildi: ×3 dan keyin to'p deyarli gorizontal uchib, devordan-devorga abadiy qolib ketardi; metall to'siq ustidagi
+  "tuzoq". Endi yo'nalish chegaralanadi va 4 s hech bir g'ishtga tegilmasa to'plar biroz buriladi.
+- Avtopilot bilan: 30 daraja + kunlik jami 46 → 17 daqiqa, eng uzun daraja 5,7 → 1,1 daqiqa.
+
+### Blok Puzzle
+
+- Rejimlar: cheksiz (serverda `level=1` — umumiy rekordlar) va kunlik (`level=0`, hamma uchun bir xil shakllar).
+- O'yin har yurishdan keyin saqlanadi (`gh_blocks_save_v1`) — Mini App yopilsa ham "Davom etish".
+- Ochko: qo'yilgan katak = 1; k ta chiziq bir yurishda 10·k(k+1)/2; ketma-ket tozalash — kombo ×1,5, ×2 …;
+  maydon butunlay tozalansa +300. Shakllar va og'irliklari: `logic.ts` → `BASE`.
+- Dev rejimida konsolda: `__blocks.game` (maydon, shakllar), `__blocks.app.redraw()`.
+
+## 5. Redmi / Samsung'da sinash
+
+- Telegram Android → Sozlamalar → pastdagi versiya raqamini uzoq bos (2 marta) → **Enable WebView Debug**.
+- Kompyuter Chrome → `chrome://inspect` → Mini App → konsol, FPS.
+- Ball FPS past bo'lsa to'plar chegarasini o'zi kamaytiradi (3000 → 1600 → 800 → 400) va eslab qoladi.
+
+## 6. Xavfsizlik
+
+- Har bir API so'rovi Telegram `initData` HMAC imzosi bilan tekshiriladi.
+- Natijalar o'yin qoidalari bo'yicha tekshiriladi (`games.py`) + rate-limit. O'yinlar telefonda ishlagani uchun 100% himoya yo'q —
+  pulli mukofot bo'lsa, server tomonda qayta o'ynatib tekshirish kerak bo'ladi.
+- Serverda `DEV_ALLOW_NO_AUTH=1` bo'lsa, `setup.sh` o'rnatishni to'xtatadi.
+
+## 7. Kuzatuv: muammoni foydalanuvchidan oldin bilish
+
+**Mini App xatolari.** `client/index.html` boshidagi kichik skript telefonda yuz bergan har qanday xatoni serverga yuboradi
+(`POST /api/log`): JS xatosi, fayl yuklanmasligi, Telegram skripti kelmasligi, ilova 12 soniyada ochilmasligi
+(bunda foydalanuvchiga "Qayta yuklash" tugmasi chiqadi), API 5xx/tarmoq uzilishi. Ko'rish:
+- botda (faqat admin): `/errors` — oxirgi 10 ta xato (kim, telefon turi, Telegram versiyasi, matn); `/stats` — 24 soatdagi soni;
+- serverda: `journalctl -u gamehub | grep CLIENT_ERROR`.
+
+**Server kuzatuvi** (`deploy/monitor/`) — har 5 daqiqada (`server-monitor.timer`) tekshiradi va muammo bo'lsa
+`ADMIN_IDS` ga shu bot orqali Telegram xabar yuboradi:
+xizmatlar to'xtashi/qayta ishga tushishi, loglardagi xatolar, Mini App xatolari, saytlar tashqaridan ochilmasligi,
+SSL muddati, xotira va disk. Tuzalganda "✅ Tiklandi" keladi; hal bo'lmagan muammo soatiga ko'pi bilan 1 marta eslatiladi.
+
+```bash
+bash deploy/monitor/install.sh          # o'rnatish (bir marta) + sinov xabari
+bash deploy/monitor/monitor.sh --test   # hozirgi holatni yuborish
+journalctl -u server-monitor -n 20      # kuzatuvning o'z logi
+```
+Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
+
+## 8. Samarqand Xazinasi (match-3)
+
+- Fayllar: `client/src/games/xazina/` — `logic.ts` (sof mantiq: moslik, maxsus toshlar, tushish, maqsadlar),
+  `levels.ts` (30 daraja + kunlik), `art.ts` (toshlar, sandiq, zanjir, Registon/Buxoro fonlari — hammasi kod bilan chiziladi),
+  `index.ts` (ekran, animatsiya, boshqaruv).
+- Maxsus toshlar: 4 ta qatorda — chiziq (butun qator/ustun), L/T shakl — bomba, 5 ta — "Samarqand yulduzi" (bir rangdagi hammasi).
+- Yordamchilar bepul: boshlanishda 🔨3 🔀3 💣3 🪄2; har kuni 🎁 +1 har biridan; darajani birinchi marta 3 yulduz bilan o'tsa — tasodifiy +1.
+- Yulduzlar: g'alaba = 1; yurishlarning 20%+ qolsa = 2; 35%+ = 3.
+- Qiyinlik botlar bilan o'lchangan (har darajada 60 o'yin): 1-10 — oddiy o'yinchi ~83% yutadi, 11-30 — ~40%.
+  Sozlash: `levels.ts` → `build()` (maqsad soni, yurishlar), sandiqlar qatori, zanjirlar soni.
+- Dev rejimida konsolda: `__xazina.game` (maydon), `__xazina.app.start(__xazina.levels[17])` — istalgan darajani ochish.

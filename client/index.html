@@ -1,0 +1,99 @@
+<!doctype html>
+<html lang="uz">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#121214" />
+    <title>O'yin Markaz</title>
+    <script>
+      /*
+       * Xato kuzatuvchi — HAMMADAN OLDIN ishga tushadi (Telegram skripti yoki o'yin fayli yuklanmasa ham).
+       * Telefonda yuz bergan xato serverga (/api/log) boradi: botda /errors, serverda journalctl -u gamehub.
+       * Oddiy JS, kutubxonasiz — eski WebView'larda ham ishlasin.
+       */
+      (function () {
+        var sent = {};
+        var count = 0;
+        function hashParam(k) {
+          var m = new RegExp('[#&]' + k + '=([^&]*)').exec(location.hash);
+          try {
+            return m ? decodeURIComponent(m[1]) : '';
+          } catch (e) {
+            return '';
+          }
+        }
+        window.__report = function (kind, message, detail) {
+          try {
+            message = String(message || '').slice(0, 500);
+            var key = kind + '|' + message;
+            if (sent[key] || count >= 8) return;
+            sent[key] = 1;
+            count++;
+            var tg = (window.Telegram && window.Telegram.WebApp) || {};
+            var body = JSON.stringify({
+              kind: kind,
+              message: message,
+              detail: String(detail || '').slice(0, 2000),
+              platform: tg.platform || hashParam('tgWebAppPlatform'),
+              tgVersion: tg.version || hashParam('tgWebAppVersion'),
+              initData: tg.initData || hashParam('tgWebAppData'),
+              ua: navigator.userAgent,
+              url: location.pathname + location.search,
+            });
+            if (window.fetch) {
+              fetch('/api/log', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true })['catch'](function () {});
+            } else {
+              var x = new XMLHttpRequest();
+              x.open('POST', '/api/log');
+              x.setRequestHeader('Content-Type', 'application/json');
+              x.send(body);
+            }
+          } catch (e) {
+            /* kuzatuvchining o'zi hech qachon xato bermasin */
+          }
+        };
+        window.addEventListener(
+          'error',
+          function (ev) {
+            var t = ev.target;
+            if (t && t !== window && (t.src || t.href)) {
+              // <script>/<link> yuklanmadi (tarmoq, sertifikat, eski kesh)
+              window.__report('resource', 'Yuklanmadi: ' + (t.src || t.href), t.tagName);
+            } else {
+              window.__report('error', ev.message, (ev.filename || '') + ':' + (ev.lineno || '') + '\n' + ((ev.error && ev.error.stack) || ''));
+            }
+          },
+          true,
+        );
+        window.addEventListener('unhandledrejection', function (ev) {
+          var r = ev.reason || {};
+          window.__report('promise', r.message || String(r), r.stack || '');
+        });
+        // Ilova 12 soniyada ochilmasa — xabar beramiz va foydalanuvchiga "qayta yuklash" ko'rsatamiz
+        setTimeout(function () {
+          if (window.__booted) return;
+          var inTg = !!hashParam('tgWebAppData');
+          window.__report('boot', 'Ilova 12 soniyada ochilmadi', 'Telegram skripti: ' + (window.Telegram ? 'bor' : "yo'q") + ', Telegram ichida: ' + inTg);
+          var ui = document.getElementById('ui');
+          if (ui && !ui.innerHTML) {
+            ui.innerHTML =
+              '<div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;color:#ccc;font:16px system-ui,sans-serif;text-align:center;padding:20px;pointer-events:auto">' +
+              "<div>😕 Ilova ochilmadi.<br/><small>Internetni tekshirib, qayta urinib ko'ring.</small></div>" +
+              '<button onclick="location.reload()" style="font:inherit;font-weight:700;padding:12px 22px;border-radius:12px;border:0;background:#f26b5b;color:#fff">↻ Qayta yuklash</button></div>';
+          }
+        }, 12000);
+      })();
+    </script>
+    <script src="https://telegram.org/js/telegram-web-app.js?59"></script>
+  </head>
+  <body>
+    <div id="app">
+      <div id="stage"></div>
+      <div id="ui"></div>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

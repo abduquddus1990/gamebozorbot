@@ -1,0 +1,10 @@
+[Unit]
+Description=Server kuzatuvi — har 5 daqiqada
+
+[Timer]
+OnBootSec=2min
+OnUnitActiveSec=5min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

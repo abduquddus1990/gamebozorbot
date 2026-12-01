@@ -1,0 +1,233 @@
+/* Samarqand Xazinasi — faqat shu o'yin ochilganda yuklanadi */
+.xz-logo {
+  margin-top: 4vh;
+  text-align: center;
+}
+.xz-logo h1 {
+  margin: 12px 0 6px;
+  font-size: 36px;
+  line-height: 0.95;
+  letter-spacing: 1px;
+  font-weight: 900;
+  text-shadow: 0 3px 12px #0008;
+}
+.xz-logo h1 b {
+  color: #f5c84a;
+  font-size: 42px;
+}
+.xz-gems {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+}
+.xz-gems img {
+  width: 34px;
+  height: 34px;
+  animation: xz-bob 1.8s ease-in-out infinite;
+}
+.xz-gems img:nth-child(2n) {
+  animation-delay: 0.3s;
+}
+.xz-gems img:nth-child(3n) {
+  animation-delay: 0.6s;
+}
+@keyframes xz-bob {
+  50% {
+    transform: translateY(-6px);
+  }
+}
+.btn.xz-gift {
+  background: linear-gradient(135deg, #7a2a8a, #c2410c);
+  border-color: #f5c84a;
+  color: #fff;
+  animation: xz-glow 1.6s ease-in-out infinite;
+}
+@keyframes xz-glow {
+  50% {
+    box-shadow: 0 0 18px #f5c84a88;
+  }
+}
+.xz-theme {
+  width: 100%;
+  max-width: 420px;
+  margin: 18px 0 0;
+  font-size: 15px;
+  color: #f5c84a;
+  text-shadow: 0 2px 6px #000;
+}
+.xz-tile {
+  background: rgba(30, 22, 44, 0.85);
+  border-color: #6b5426;
+}
+
+/* ------------------------------------------------------------ o'yin HUD */
+.xz-hud {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 6px;
+  border-radius: 14px;
+  background: linear-gradient(180deg, rgba(40, 26, 14, 0.92), rgba(24, 16, 10, 0.92));
+  border: 1px solid #8a6a2a;
+  box-shadow: 0 4px 14px #0007;
+}
+.xz-moves,
+.xz-score {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+  min-width: 48px;
+}
+.xz-moves small,
+.xz-score small {
+  font-size: 10px;
+  color: #d9b36a;
+  white-space: nowrap;
+}
+.xz-moves b {
+  font-size: 24px;
+  font-weight: 900;
+  color: #fff;
+}
+.xz-score b {
+  font-size: 15px;
+  font-weight: 800;
+  font-variant-numeric: tabular-nums;
+}
+.xz-goals {
+  flex: 1;
+  display: flex;
+  justify-content: center;
+  gap: 6px;
+  min-width: 0;
+}
+.xz-goal {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  line-height: 1;
+}
+.xz-goal img {
+  width: 28px;
+  height: 28px;
+}
+.xz-goal b {
+  font-size: 13px;
+  font-weight: 900;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 1px 3px #000;
+}
+.xz-goal.done b {
+  color: #4ade80;
+}
+.xz-goal.bump {
+  animation: xz-bump 0.25s ease-out;
+}
+@keyframes xz-bump {
+  50% {
+    transform: scale(1.25);
+  }
+}
+
+.xz-boosters {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  bottom: 8px;
+  display: flex;
+  justify-content: space-around;
+  gap: 6px;
+}
+.screen.game .xz-boost {
+  pointer-events: auto;
+}
+.xz-boost {
+  appearance: none;
+  position: relative;
+  width: 68px;
+  height: 66px;
+  border-radius: 50%;
+  border: 2px solid #b8862f;
+  background: radial-gradient(circle at 35% 30%, #fff4d6, #e0b26a 45%, #8a5a1c);
+  box-shadow: 0 4px 10px #0009;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+}
+.xz-boost span {
+  font-size: 26px;
+  line-height: 1;
+}
+.xz-boost small {
+  font-size: 9px;
+  font-weight: 800;
+  color: #3a2208;
+}
+.xz-boost i {
+  position: absolute;
+  top: -4px;
+  left: -2px;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 11px;
+  background: #b4231d;
+  border: 2px solid #fff;
+  color: #fff;
+  font-style: normal;
+  font-size: 12px;
+  font-weight: 900;
+  line-height: 18px;
+}
+.xz-boost.on {
+  outline: 3px solid #fff;
+  transform: scale(1.08);
+  box-shadow: 0 0 20px #ffd25a;
+}
+.xz-aim {
+  position: absolute;
+  left: 50%;
+  bottom: 86px;
+  transform: translateX(-50%);
+  max-width: 92%;
+  text-align: center;
+  font-size: 13px;
+  font-weight: 700;
+  padding: 8px 12px;
+  border-radius: 12px;
+  background: #000c;
+  border: 1px solid #b8862f;
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+.xz-aim.on {
+  opacity: 1;
+}
+.xz-boost-list {
+  display: flex;
+  justify-content: space-around;
+  margin: 12px 0;
+}
+.xz-boost-list div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.xz-boost-list span {
+  font-size: 28px;
+}
+.xz-boost-list small {
+  font-size: 11px;
+  color: var(--muted);
+}
+.xz-reward {
+  color: #f5c84a;
+  font-weight: 800;
+}

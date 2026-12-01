@@ -1,0 +1,4 @@
+# Qator oxiri hamma joyda LF: server Linux, .sh skriptlar CRLF bilan buziladi
+* text=auto eol=lf
+*.png binary
+*.jpg binary

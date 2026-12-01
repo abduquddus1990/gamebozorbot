@@ -1,0 +1,45 @@
+"""O'yinlar markazi: bitta jarayon — Telegram bot (long polling) + HTTP API. RAM ~50 MB."""
+
+import asyncio
+import logging
+import sys
+
+from aiohttp import web
+
+from app.api import create_app
+from app.config import config
+from app.db import DB
+
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("main")
+
+
+async def main() -> None:
+    db = DB(config.db_path)
+    await db.open()
+
+    runner = web.AppRunner(create_app(config, db), access_log=None)
+    await runner.setup()
+    await web.TCPSite(runner, config.api_host, config.api_port).start()
+    log.info("API: http://%s:%s", config.api_host, config.api_port)
+
+    try:
+        if config.bot_token and config.webapp_url:
+            from app.bot import build
+
+            bot, dp = build(config, db)
+            log.info("Bot ishga tushdi")
+            await dp.start_polling(bot, handle_signals=False)
+        else:
+            log.warning("BOT_TOKEN yoki WEBAPP_URL yo'q — faqat API ishlayapti (lokal sinov rejimi)")
+            await asyncio.Event().wait()
+    finally:
+        await runner.cleanup()
+        await db.close()
+
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(main())
+    except KeyboardInterrupt:
+        sys.exit(0)

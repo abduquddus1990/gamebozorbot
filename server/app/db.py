@@ -1,0 +1,201 @@
+"""SQLite (aiosqlite). Barcha o'yinlar bitta bazada, `game` ustuni bilan ajratiladi."""
+
+import time
+from pathlib import Path
+
+import aiosqlite
+
+SCHEMA = """
+PRAGMA journal_mode=WAL;
+CREATE TABLE IF NOT EXISTS users (
+    id INTEGER PRIMARY KEY,
+    first_name TEXT NOT NULL DEFAULT '',
+    username TEXT NOT NULL DEFAULT '',
+    created_at INTEGER NOT NULL,
+    seen_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS level_scores (
+    game TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    level INTEGER NOT NULL,
+    best_score INTEGER NOT NULL,
+    best_time_ms INTEGER NOT NULL,
+    stars INTEGER NOT NULL DEFAULT 0,
+    plays INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (game, user_id, level)
+);
+CREATE INDEX IF NOT EXISTS ix_level_rank ON level_scores(game, level, best_score DESC, best_time_ms ASC);
+CREATE TABLE IF NOT EXISTS daily_scores (
+    game TEXT NOT NULL,
+    day TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    best_score INTEGER NOT NULL,
+    best_time_ms INTEGER NOT NULL,
+    plays INTEGER NOT NULL DEFAULT 1,
+    updated_at INTEGER NOT NULL,
+    PRIMARY KEY (game, day, user_id)
+);
+CREATE INDEX IF NOT EXISTS ix_daily_rank ON daily_scores(game, day, best_score DESC, best_time_ms ASC);
+-- Telefonda (Mini App ichida) yuz bergan xatolar: foydalanuvchi ko'rgan muammoni serverdan turib ko'rish uchun
+CREATE TABLE IF NOT EXISTS client_errors (
+    id INTEGER PRIMARY KEY AUTOINCREMENT,
+    ts INTEGER NOT NULL,
+    user_id INTEGER,
+    kind TEXT NOT NULL,
+    message TEXT NOT NULL,
+    detail TEXT NOT NULL DEFAULT '',
+    platform TEXT NOT NULL DEFAULT '',
+    tg_version TEXT NOT NULL DEFAULT '',
+    ua TEXT NOT NULL DEFAULT '',
+    url TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ix_client_errors_ts ON client_errors(ts);
+"""
+
+# "Yaxshiroq natija": ko'proq ball, teng bo'lsa — tezroq vaqt
+_BEST_UPSERT = """
+    plays = plays + 1,
+    best_time_ms = CASE WHEN excluded.best_score > best_score
+        OR (excluded.best_score = best_score AND excluded.best_time_ms < best_time_ms)
+        THEN excluded.best_time_ms ELSE best_time_ms END,
+    best_score = MAX(best_score, excluded.best_score),
+    updated_at = excluded.updated_at
+"""
+
+
+class DB:
+    def __init__(self, path: Path):
+        self.path = path
+        self.conn: aiosqlite.Connection | None = None
+
+    async def open(self) -> None:
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        self.conn = await aiosqlite.connect(self.path)
+        self.conn.row_factory = aiosqlite.Row
+        await self.conn.executescript(SCHEMA)
+        await self.conn.commit()
+
+    async def close(self) -> None:
+        if self.conn:
+            await self.conn.close()
+
+    @property
+    def c(self) -> aiosqlite.Connection:
+        assert self.conn is not None
+        return self.conn
+
+    async def upsert_user(self, user: dict) -> None:
+        now = int(time.time())
+        await self.c.execute(
+            """INSERT INTO users(id, first_name, username, created_at, seen_at) VALUES(?,?,?,?,?)
+               ON CONFLICT(id) DO UPDATE SET first_name=excluded.first_name,
+               username=excluded.username, seen_at=excluded.seen_at""",
+            (int(user["id"]), (user.get("first_name") or "")[:64], (user.get("username") or "")[:64], now, now),
+        )
+        await self.c.commit()
+
+    # ------------------------------------------------------------------ natijalar
+
+    async def save_level(self, game: str, uid: int, level: int, score: int, time_ms: int, stars: int) -> None:
+        await self.c.execute(
+            f"""INSERT INTO level_scores(game, user_id, level, best_score, best_time_ms, stars, plays, updated_at)
+                VALUES(?,?,?,?,?,?,1,?)
+                ON CONFLICT(game, user_id, level) DO UPDATE SET
+                  stars = MAX(stars, excluded.stars), {_BEST_UPSERT}""",
+            (game, uid, level, score, time_ms, stars, int(time.time())),
+        )
+        await self.c.commit()
+
+    async def save_daily(self, game: str, uid: int, day: str, score: int, time_ms: int) -> None:
+        await self.c.execute(
+            f"""INSERT INTO daily_scores(game, day, user_id, best_score, best_time_ms, plays, updated_at)
+                VALUES(?,?,?,?,?,1,?)
+                ON CONFLICT(game, day, user_id) DO UPDATE SET {_BEST_UPSERT}""",
+            (game, day, uid, score, time_ms, int(time.time())),
+        )
+        await self.c.commit()
+
+    async def board(self, game: str, *, uid: int, level: int | None = None, day: str | None = None, limit: int = 50) -> dict:
+        if day is not None:
+            table, key, val = "daily_scores", "day", day
+        else:
+            table, key, val = "level_scores", "level", level
+        rows = await self.c.execute_fetchall(
+            f"""SELECT s.user_id, s.best_score, s.best_time_ms,
+                       COALESCE(NULLIF(u.first_name,''), u.username, 'O''yinchi') AS name
+                FROM {table} s LEFT JOIN users u ON u.id = s.user_id
+                WHERE s.game = ? AND s.{key} = ?
+                ORDER BY s.best_score DESC, s.best_time_ms ASC, s.updated_at ASC
+                LIMIT ?""",
+            (game, val, limit),
+        )
+        top = [
+            {"rank": i + 1, "name": r["name"], "score": r["best_score"], "timeMs": r["best_time_ms"], "me": r["user_id"] == uid}
+            for i, r in enumerate(rows)
+        ]
+        return {"top": top, "me": await self._my_rank(table, key, game, val, uid)}
+
+    async def _my_rank(self, table: str, key: str, game: str, val, uid: int) -> dict | None:
+        row = await (
+            await self.c.execute(
+                f"SELECT best_score, best_time_ms FROM {table} WHERE game=? AND {key}=? AND user_id=?", (game, val, uid)
+            )
+        ).fetchone()
+        if not row:
+            return None
+        better = await (
+            await self.c.execute(
+                f"""SELECT COUNT(*) FROM {table} WHERE game=? AND {key}=? AND
+                    (best_score > ? OR (best_score = ? AND best_time_ms < ?))""",
+                (game, val, row["best_score"], row["best_score"], row["best_time_ms"]),
+            )
+        ).fetchone()
+        u = await (await self.c.execute("SELECT first_name, username FROM users WHERE id=?", (uid,))).fetchone()
+        name = (u["first_name"] or u["username"]) if u else "Sen"
+        return {"rank": better[0] + 1, "name": name, "score": row["best_score"], "timeMs": row["best_time_ms"], "me": True}
+
+    async def profile(self, uid: int) -> dict:
+        """Katalog uchun: har bir o'yindagi umumiy ko'rsatkichlar."""
+        rows = await self.c.execute_fetchall(
+            """SELECT game, SUM(plays) AS plays, MAX(best_score) AS best, SUM(stars) AS stars
+               FROM level_scores WHERE user_id=? GROUP BY game""",
+            (uid,),
+        )
+        return {r["game"]: {"plays": r["plays"], "best": r["best"], "stars": r["stars"]} for r in rows}
+
+    async def add_client_error(self, e: dict) -> None:
+        await self.c.execute(
+            """INSERT INTO client_errors(ts, user_id, kind, message, detail, platform, tg_version, ua, url)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""",
+            (int(time.time()), e.get("user_id"), e["kind"], e["message"], e["detail"], e["platform"], e["tg_version"], e["ua"], e["url"]),
+        )
+        # Jadval cheksiz o'smasin: oxirgi 5000 ta qoladi
+        await self.c.execute("DELETE FROM client_errors WHERE id <= (SELECT MAX(id) - 5000 FROM client_errors)")
+        await self.c.commit()
+
+    async def recent_client_errors(self, limit: int = 10) -> list[dict]:
+        rows = await self.c.execute_fetchall(
+            """SELECT e.*, COALESCE(NULLIF(u.first_name, ''), u.username, '') AS name
+               FROM client_errors e LEFT JOIN users u ON u.id = e.user_id ORDER BY e.id DESC LIMIT ?""",
+            (limit,),
+        )
+        return [dict(r) for r in rows]
+
+    async def stats(self) -> dict:
+        async def one(sql: str, *a) -> int:
+            r = await (await self.c.execute(sql, a)).fetchone()
+            return int(r[0] or 0)
+
+        day_ago = int(time.time()) - 86400
+        per_game = await self.c.execute_fetchall(
+            """SELECT game, SUM(plays) AS p FROM (
+                 SELECT game, plays FROM level_scores UNION ALL SELECT game, plays FROM daily_scores
+               ) GROUP BY game"""
+        )
+        return {
+            "errors_24h": await one("SELECT COUNT(*) FROM client_errors WHERE ts > ?", day_ago),
+            "users": await one("SELECT COUNT(*) FROM users"),
+            "active_24h": await one("SELECT COUNT(*) FROM users WHERE seen_at > ?", day_ago),
+            "plays": {r["game"]: r["p"] for r in per_game},
+        }
