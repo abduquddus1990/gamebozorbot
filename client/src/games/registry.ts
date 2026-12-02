@@ -2,6 +2,7 @@ import type { GameMeta } from './types';
 import { ballSummary } from './ball/meta';
 import { blocksSummary } from './blocks/meta';
 import { xazinaSummary } from './xazina/meta';
+import { somsaSummary } from './somsa/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -34,6 +35,15 @@ export const GAMES: GameMeta[] = [
     accent: '#d9a52b',
     load: () => import('./xazina'),
     summary: xazinaSummary,
+  },
+  {
+    id: 'somsa',
+    title: 'Chitir somsa',
+    tagline: 'Bug‘doydan to‘y oshigacha — qozonga tashla, qo‘shib pishir',
+    icon: '🥟',
+    accent: '#e8913a',
+    load: () => import('./somsa'),
+    summary: somsaSummary,
   },
   {
     id: 'penalty',

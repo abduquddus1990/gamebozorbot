@@ -20,6 +20,7 @@ Har bir o'yin alohida JS fayl bo'lib, **faqat tanlanganda** yuklanadi (katalog ~
 O'yinlar:
 - **Ball ×3 Breakout** — to'plarni ko'paytirib g'isht buzish (PixiJS/WebGL, ~105 KB).
 - **Blok Puzzle** — 8×8 maydon, 3 ta shakl, qator/ustunni to'ldirib o'chirish (Canvas 2D, ~7 KB).
+- **Chitir somsa** — qozonga tashlab qo'shish (fizika): Bug'doy → … → Chitir somsa → Osh → To'y oshi (Canvas 2D, o'z fizikasi).
 - **Samarqand Xazinasi** — match-3: 30 daraja (Registon, Buxoro), sandiq/zanjir, maxsus toshlar, 4 ta bepul yordamchi (Canvas 2D).
 
 ```
@@ -234,3 +235,11 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 - Qiyinlik botlar bilan o'lchangan (har darajada 60 o'yin): 1-10 — oddiy o'yinchi ~83% yutadi, 11-30 — ~40%.
   Sozlash: `levels.ts` → `build()` (maqsad soni, yurishlar), sandiqlar qatori, zanjirlar soni.
 - Dev rejimida konsolda: `__xazina.game` (maydon), `__xazina.app.start(__xazina.levels[17])` — istalgan darajani ochish.
+
+## 9. Chitir somsa
+
+- Fayllar: `client/src/games/somsa/` — `logic.ts` (doiralar fizikasi: 60 Hz × 10 iteratsiya, teng taqsimlash; qo'shilish, xavf chizig'i),
+  `art.ts` (11 taom, mis qozon, choyxona foni — kod bilan), `index.ts` (ekran, effektlar, saqlash).
+- Zanjir va ochkolar: `logic.ts` → `TIERS`. Tashlanadigan narsa — faqat birinchi 5 taomdan (`roll()`).
+- O'yin tugashi: biror taom qizil chiziqdan 2,2 s dan ko'p yuqorida tursa (yangi tushgani 1,2 s imtiyoz oladi).
+- Botlarda: o'yin 4-7 daqiqa, oddiy o'yinchi odatda Chitir somsagacha, yaxshisi Osh/To'y oshigacha yetadi.

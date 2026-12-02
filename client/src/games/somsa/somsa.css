@@ -1,0 +1,79 @@
+/* Chitir somsa — faqat shu o'yin ochilganda yuklanadi */
+.screen.sm-bg {
+  background:
+    radial-gradient(90% 60% at 50% 105%, rgba(255, 150, 60, 0.35), transparent 70%),
+    linear-gradient(180deg, #4a2214, #7a3a1c 55%, #24100a);
+}
+.sm-logo {
+  margin-top: 2vh;
+  text-align: center;
+}
+.sm-hero {
+  width: 96px;
+  height: 96px;
+  filter: drop-shadow(0 6px 14px #0008);
+  animation: sm-bob 1.6s ease-in-out infinite;
+}
+@keyframes sm-bob {
+  50% {
+    transform: translateY(-6px) rotate(-4deg);
+  }
+}
+.sm-logo h1 {
+  margin: 6px 0 4px;
+  font-size: 38px;
+  line-height: 0.95;
+  font-weight: 900;
+  letter-spacing: 1px;
+  text-shadow: 0 3px 12px #000a;
+}
+.sm-logo h1 b {
+  color: #ffc24a;
+  font-size: 46px;
+}
+.sm-chain {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 2px;
+  max-width: 360px;
+  margin-top: 8px;
+}
+.sm-chain img {
+  width: 30px;
+  height: 30px;
+}
+.sm-chain img.locked {
+  filter: brightness(0) opacity(0.35);
+}
+.sm-next {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  color: var(--muted);
+}
+.sm-next small {
+  font-size: 11px;
+}
+.sm-next img {
+  width: 34px;
+  height: 34px;
+}
+.sm-best {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 8px 0;
+  text-align: left;
+  color: var(--muted);
+}
+.sm-best img {
+  width: 64px;
+  height: 64px;
+}
+.sm-best b {
+  color: #ffc24a;
+  font-size: 18px;
+}
