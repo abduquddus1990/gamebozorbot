@@ -60,6 +60,16 @@ GAMES: dict[str, GameRules] = {
         score_base=1_000,
         max_time_ms=2 * 3_600_000,
     ),
+    # Penalti: 12 o'yin (4 liga × 3) + kunlik 0. Bir zarba <=250 ochko (~3,5 s), g'alaba bonusi <=800.
+    "penalty": GameRules(
+        id="penalty",
+        title="Penalti",
+        icon="⚽️",
+        max_level=12,
+        max_score=50_000,
+        score_per_sec=150,
+        score_base=2_000,
+    ),
     # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
     # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.
     "xazina": GameRules(

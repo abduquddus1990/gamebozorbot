@@ -3,6 +3,7 @@ import { ballSummary } from './ball/meta';
 import { blocksSummary } from './blocks/meta';
 import { xazinaSummary } from './xazina/meta';
 import { minoraSummary } from './minora/meta';
+import { penaltySummary } from './penalty/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -48,10 +49,11 @@ export const GAMES: GameMeta[] = [
   {
     id: 'penalty',
     title: 'Penalti',
-    tagline: 'Darvozabonni aldab gol ur',
+    tagline: 'Zarba ham, seyv ham — Mahalladan Jahon chempionatigacha',
     icon: '⚽️',
     accent: '#34c26a',
-    soon: true,
+    load: () => import('./penalty'),
+    summary: penaltySummary,
   },
 ];
 

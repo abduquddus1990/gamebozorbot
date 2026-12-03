@@ -42,6 +42,33 @@ function tone(freq: number, dur: number, type: OscillatorType, vol: number, when
   o.stop(t + dur + 0.02);
 }
 
+let noiseBuf: AudioBuffer | null = null;
+
+/** Oq shovqin (tribuna, to'r shitirlashi): filtr bilan rang beriladi. */
+function noise(dur: number, vol: number, freq: number, when = 0, q = 0.7, attack = 0.02): void {
+  if (!ctx || !master || muted) return;
+  if (!noiseBuf) {
+    noiseBuf = ctx.createBuffer(1, ctx.sampleRate * 2, ctx.sampleRate);
+    const d = noiseBuf.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const t = ctx.currentTime + when;
+  const src = ctx.createBufferSource();
+  src.buffer = noiseBuf;
+  src.loop = true;
+  const f = ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(vol, t + attack);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+  src.connect(f).connect(g).connect(master);
+  src.start(t, Math.random());
+  src.stop(t + dur + 0.05);
+}
+
 export const sfx = {
   /** Minglab zarba bo'ladi — shuning uchun sekundiga ~25 tadan oshmaydi. */
   brick(): void {
@@ -96,6 +123,34 @@ export const sfx = {
     const base = 523 * Math.pow(1.06, Math.min(combo, 10) * 2);
     const n = Math.min(2 + lines, 6);
     for (let i = 0; i < n; i++) tone(base * Math.pow(1.26, i), 0.12, 'triangle', 0.22, i * 0.06);
+  },
+  /** Penalti: to'pga zarba. */
+  kick(power = 0.5): void {
+    tone(110 + power * 40, 0.12, 'sine', 0.5, 0, 0.5);
+    noise(0.06, 0.25, 1800, 0, 1, 0.005);
+  },
+  /** Hakam hushtagi. */
+  whistle(long = false): void {
+    const d = long ? 0.7 : 0.28;
+    tone(2350, d, 'sine', 0.16);
+    tone(2480, d, 'sine', 0.1);
+  },
+  /** Gol: to'r shitirlashi + tribuna gulduragi. */
+  goal(): void {
+    noise(0.35, 0.3, 3500, 0, 0.5, 0.01);
+    noise(2.2, 0.35, 700, 0.05, 0.4, 0.25);
+    noise(1.6, 0.18, 1600, 0.15, 0.6, 0.3);
+    [523, 659, 784].forEach((f, i) => tone(f, 0.25, 'triangle', 0.15, 0.2 + i * 0.08));
+  },
+  /** Seyv / mo'ljal o'tmadi: tribuna "oh". */
+  groan(): void {
+    noise(1.1, 0.22, 450, 0, 0.5, 0.15);
+  },
+  /** Shtanga: metall jarangi. */
+  post(): void {
+    tone(1250, 0.5, 'triangle', 0.22, 0, 0.98);
+    tone(1890, 0.35, 'sine', 0.12, 0, 0.97);
+    tone(620, 0.25, 'square', 0.06);
   },
   lose(): void {
     [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.25, i * 0.15));

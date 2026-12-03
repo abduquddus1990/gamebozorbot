@@ -1,0 +1,220 @@
+/* Penalti — faqat shu o'yin ochilganda yuklanadi */
+.screen.pn-bg {
+  background:
+    radial-gradient(60% 30% at 10% 0%, rgba(255, 250, 210, 0.35), transparent 70%),
+    radial-gradient(60% 30% at 90% 0%, rgba(255, 250, 210, 0.35), transparent 70%),
+    linear-gradient(180deg, #050c26 0%, #1b2f6e 45%, #2f9e44 46%, #38b04f 100%);
+}
+.pn-logo {
+  margin-top: 1vh;
+  text-align: center;
+}
+.pn-hero {
+  position: relative;
+  width: 170px;
+  height: 92px;
+  margin: 0 auto;
+}
+.pn-net {
+  position: absolute;
+  inset: 0 0 10px;
+  border: 5px solid #fff;
+  border-bottom: none;
+  border-radius: 4px 4px 0 0;
+  background:
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 10px),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.35) 0 1px, transparent 1px 10px);
+}
+.pn-ball {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  font-size: 40px;
+  animation: pn-shot 2.4s cubic-bezier(0.3, 0.6, 0.4, 1) infinite;
+}
+@keyframes pn-shot {
+  0%, 20% { transform: translate(-50%, 0) scale(1.2) rotate(0); }
+  55% { transform: translate(30px, -58px) scale(0.6) rotate(540deg); }
+  70% { transform: translate(34px, -62px) scale(0.55) rotate(600deg); }
+  100% { transform: translate(-50%, 0) scale(1.2) rotate(720deg); opacity: 1; }
+}
+.pn-logo h1 {
+  margin: 10px 0 4px;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #fff;
+  font-style: italic;
+  text-shadow: 0 3px 0 #1a9c3e, 0 6px 18px #000a;
+}
+.pn-chip {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  vertical-align: -2px;
+  border: 1.5px solid rgba(255, 255, 255, 0.8);
+  flex: none;
+}
+.pn-badge {
+  display: inline-block;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 2px solid #fff;
+  box-shadow: 0 2px 8px #0008;
+}
+.pn-badge.big {
+  width: 58px;
+  height: 58px;
+  border-width: 3px;
+}
+.pn-league {
+  width: 100%;
+  max-width: 420px;
+  margin: 16px 0 0;
+  font-size: 16px;
+  color: #fff;
+  text-shadow: 0 2px 6px #000a;
+}
+.pn-grid {
+  width: 100%;
+  max-width: 420px;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-top: 8px;
+}
+.pn-tile {
+  aspect-ratio: auto;
+  padding: 10px 4px;
+  background: rgba(10, 20, 50, 0.75);
+}
+.pn-tn {
+  font-size: 13px;
+  font-weight: 800;
+}
+.pn-hud {
+  align-items: center;
+  gap: 8px;
+}
+.pn-score {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  background: rgba(5, 10, 30, 0.72);
+  border-radius: 10px;
+  padding: 5px 8px;
+  min-width: 0;
+}
+.pn-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+}
+.pn-name {
+  width: 74px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.pn-dots {
+  flex: 1;
+  display: flex;
+  gap: 3px;
+  flex-wrap: nowrap;
+  overflow: hidden;
+}
+.pn-dots i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.18);
+  flex: none;
+}
+.pn-dots i.g {
+  background: #3ddc6a;
+  box-shadow: 0 0 6px #3ddc6a;
+}
+.pn-dots i.x {
+  background: #ff4d5e;
+}
+.pn-g {
+  font-size: 17px;
+  color: #ffd23f;
+  min-width: 14px;
+  text-align: right;
+}
+.pn-pts {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  color: #fff;
+  line-height: 1.1;
+}
+.pn-pts small {
+  font-size: 10px;
+  color: var(--muted);
+}
+.pn-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 4%;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 17px;
+  text-shadow: 0 2px 8px #000c;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.3s;
+}
+.pn-hint.on {
+  opacity: 1;
+  animation: mnp 1.2s ease-in-out infinite;
+}
+@keyframes mnp {
+  50% { opacity: 0.45; }
+}
+.pn-lg {
+  color: var(--muted);
+  margin: 0 0 10px;
+}
+.pn-vs {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 18px;
+  margin: 6px 0 12px;
+}
+.pn-vs div {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  width: 100px;
+}
+.pn-vs i {
+  font-style: italic;
+  font-weight: 900;
+  font-size: 26px;
+  color: #ffd23f;
+  animation: pn-vs 0.9s ease-in-out infinite;
+}
+@keyframes pn-vs {
+  50% { transform: scale(1.25); }
+}
+.pn-final {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin: 4px 0 6px;
+}
+.pn-final b {
+  font-size: 38px;
+  font-weight: 900;
+}
