@@ -1,0 +1,131 @@
+/*
+ * "Bu qaysi davlat?" — davlatlar ro'yxati.
+ * [iso2, ISO raqamli kod (xarita), o'zbekcha nomi, poytaxti ('' — poytaxt savoli berilmaydi), hudud 1..4]
+ * Hudud: 1 — Markaziy Osiyo va qo'shnilar, 2 — Osiyo, 3 — Yevropa, 4 — Amerika, Afrika, Okeaniya.
+ */
+export type Row = [string, number, string, string, number];
+
+export const ROWS: Row[] = [
+  ['uz', 860, 'O‘zbekiston', 'Toshkent', 1],
+  ['kz', 398, 'Qozog‘iston', 'Astana', 1],
+  ['kg', 417, 'Qirg‘iziston', 'Bishkek', 1],
+  ['tj', 762, 'Tojikiston', 'Dushanbe', 1],
+  ['tm', 795, 'Turkmaniston', 'Ashxobod', 1],
+  ['af', 4, 'Afg‘oniston', 'Kobul', 1],
+  ['ir', 364, 'Eron', 'Tehron', 1],
+  ['ru', 643, 'Rossiya', 'Moskva', 1],
+  ['cn', 156, 'Xitoy', 'Pekin', 1],
+  ['mn', 496, 'Mo‘g‘uliston', 'Ulan-Bator', 1],
+  ['az', 31, 'Ozarbayjon', 'Boku', 1],
+  ['ge', 268, 'Gruziya', 'Tbilisi', 1],
+  ['am', 51, 'Armaniston', 'Yerevan', 1],
+  ['tr', 792, 'Turkiya', 'Anqara', 1],
+  ['pk', 586, 'Pokiston', 'Islomobod', 1],
+  ['in', 356, 'Hindiston', 'Nyu-Dehli', 1],
+
+  ['jp', 392, 'Yaponiya', 'Tokio', 2],
+  ['kr', 410, 'Janubiy Koreya', 'Seul', 2],
+  ['kp', 408, 'Shimoliy Koreya', 'Pxenyan', 2],
+  ['vn', 704, 'Vyetnam', 'Xanoy', 2],
+  ['th', 764, 'Tailand', 'Bangkok', 2],
+  ['id', 360, 'Indoneziya', 'Jakarta', 2],
+  ['my', 458, 'Malayziya', 'Kuala-Lumpur', 2],
+  ['ph', 608, 'Filippin', 'Manila', 2],
+  ['sa', 682, 'Saudiya Arabistoni', 'Ar-Riyod', 2],
+  ['ae', 784, 'BAA', 'Abu-Dabi', 2],
+  ['qa', 634, 'Qatar', 'Doha', 2],
+  ['iq', 368, 'Iroq', 'Bag‘dod', 2],
+  ['sy', 760, 'Suriya', 'Damashq', 2],
+  ['jo', 400, 'Iordaniya', 'Ammon', 2],
+  ['kw', 414, 'Quvayt', 'Quvayt', 2],
+  ['om', 512, 'Ummon', 'Maskat', 2],
+  ['ye', 887, 'Yaman', 'Sano', 2],
+  ['bd', 50, 'Bangladesh', 'Dakka', 2],
+  ['np', 524, 'Nepal', 'Katmandu', 2],
+  ['lk', 144, 'Shri-Lanka', '', 2],
+  ['mm', 104, 'Myanma', 'Neypido', 2],
+  ['kh', 116, 'Kambodja', 'Pnompen', 2],
+  ['la', 418, 'Laos', 'Vyentyan', 2],
+  ['lb', 422, 'Livan', 'Bayrut', 2],
+
+  ['gb', 826, 'Buyuk Britaniya', 'London', 3],
+  ['fr', 250, 'Fransiya', 'Parij', 3],
+  ['de', 276, 'Germaniya', 'Berlin', 3],
+  ['it', 380, 'Italiya', 'Rim', 3],
+  ['es', 724, 'Ispaniya', 'Madrid', 3],
+  ['pt', 620, 'Portugaliya', 'Lissabon', 3],
+  ['nl', 528, 'Niderlandiya', 'Amsterdam', 3],
+  ['be', 56, 'Belgiya', 'Bryussel', 3],
+  ['ch', 756, 'Shveytsariya', 'Bern', 3],
+  ['at', 40, 'Avstriya', 'Vena', 3],
+  ['pl', 616, 'Polsha', 'Varshava', 3],
+  ['ua', 804, 'Ukraina', 'Kiyev', 3],
+  ['by', 112, 'Belarus', 'Minsk', 3],
+  ['se', 752, 'Shvetsiya', 'Stokgolm', 3],
+  ['no', 578, 'Norvegiya', 'Oslo', 3],
+  ['fi', 246, 'Finlandiya', 'Xelsinki', 3],
+  ['dk', 208, 'Daniya', 'Kopengagen', 3],
+  ['gr', 300, 'Gretsiya', 'Afina', 3],
+  ['cz', 203, 'Chexiya', 'Praga', 3],
+  ['hu', 348, 'Vengriya', 'Budapesht', 3],
+  ['ro', 642, 'Ruminiya', 'Buxarest', 3],
+  ['bg', 100, 'Bolgariya', 'Sofiya', 3],
+  ['rs', 688, 'Serbiya', 'Belgrad', 3],
+  ['hr', 191, 'Xorvatiya', 'Zagreb', 3],
+  ['ie', 372, 'Irlandiya', 'Dublin', 3],
+  ['is', 352, 'Islandiya', 'Reykyavik', 3],
+  ['lt', 440, 'Litva', 'Vilnyus', 3],
+  ['lv', 428, 'Latviya', 'Riga', 3],
+  ['ee', 233, 'Estoniya', 'Tallin', 3],
+  ['md', 498, 'Moldova', 'Kishinyov', 3],
+  ['sk', 703, 'Slovakiya', 'Bratislava', 3],
+
+  ['us', 840, 'AQSH', 'Vashington', 4],
+  ['ca', 124, 'Kanada', 'Ottava', 4],
+  ['mx', 484, 'Meksika', 'Mexiko', 4],
+  ['br', 76, 'Braziliya', 'Braziliya', 4],
+  ['ar', 32, 'Argentina', 'Buenos-Ayres', 4],
+  ['cl', 152, 'Chili', 'Santyago', 4],
+  ['co', 170, 'Kolumbiya', 'Bogota', 4],
+  ['pe', 604, 'Peru', 'Lima', 4],
+  ['ve', 862, 'Venesuela', 'Karakas', 4],
+  ['cu', 192, 'Kuba', 'Gavana', 4],
+  ['uy', 858, 'Urugvay', 'Montevideo', 4],
+  ['ec', 218, 'Ekvador', 'Kito', 4],
+  ['jm', 388, 'Yamayka', 'Kingston', 4],
+  ['eg', 818, 'Misr', 'Qohira', 4],
+  ['ma', 504, 'Marokash', 'Rabot', 4],
+  ['dz', 12, 'Jazoir', 'Jazoir', 4],
+  ['tn', 788, 'Tunis', 'Tunis', 4],
+  ['ly', 434, 'Liviya', 'Tripoli', 4],
+  ['ng', 566, 'Nigeriya', 'Abuja', 4],
+  ['za', 710, 'JAR', 'Pretoriya', 4],
+  ['ke', 404, 'Keniya', 'Nayrobi', 4],
+  ['et', 231, 'Efiopiya', 'Addis-Abeba', 4],
+  ['gh', 288, 'Gana', 'Akkra', 4],
+  ['sn', 686, 'Senegal', 'Dakar', 4],
+  ['cm', 120, 'Kamerun', 'Yaunde', 4],
+  ['sd', 729, 'Sudan', 'Xartum', 4],
+  ['tz', 834, 'Tanzaniya', 'Dodoma', 4],
+  ['ao', 24, 'Angola', 'Luanda', 4],
+  ['mg', 450, 'Madagaskar', 'Antananarivu', 4],
+  ['au', 36, 'Avstraliya', 'Kanberra', 4],
+  ['nz', 554, 'Yangi Zelandiya', 'Vellington', 4],
+];
+
+export interface Country {
+  code: string;
+  num: number;
+  name: string;
+  capital: string;
+  region: number;
+}
+
+export const COUNTRIES: Country[] = ROWS.map(([code, num, name, capital, region]) => ({ code, num, name, capital, region }));
+
+export const REGIONS = [
+  { id: 1, name: 'Markaziy Osiyo', sub: 'va qo‘shnilar', icon: '🏔' },
+  { id: 2, name: 'Osiyo', sub: 'Yaponiyadan Arabistongacha', icon: '🏯' },
+  { id: 3, name: 'Yevropa', sub: 'Londondan Kiyevgacha', icon: '🏰' },
+  { id: 4, name: 'Butun dunyo', sub: 'Amerika, Afrika, Okeaniya', icon: '🌎' },
+];

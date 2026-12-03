@@ -20,6 +20,9 @@ Har bir o'yin alohida JS fayl bo'lib, **faqat tanlanganda** yuklanadi (katalog ~
 O'yinlar:
 - **Ball ×3 Breakout** — to'plarni ko'paytirib g'isht buzish (PixiJS/WebGL, ~105 KB).
 - **Blok Puzzle** — 8×8 maydon, 3 ta shakl, qator/ustunni to'ldirib o'chirish (Canvas 2D, ~7 KB).
+- **Minora** — siljuvchi bloklar: shahar → bulutlar → koinot (Canvas 2D).
+- **Penalti** — zarba (surish) + darvozabon (bosish), 4 liga × 3 o'yin (Canvas 2D).
+- **Bu qaysi davlat?** — bayroq, xarita silueti, poytaxt; 102 davlat, 4 hudud (DOM + SVG).
 - **Samarqand Xazinasi** — match-3: 30 daraja (Registon, Buxoro), sandiq/zanjir, maxsus toshlar, 4 ta bepul yordamchi (Canvas 2D).
 
 ```
@@ -235,3 +238,22 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
   Sozlash: `levels.ts` → `build()` (maqsad soni, yurishlar), sandiqlar qatori, zanjirlar soni.
 - Dev rejimida konsolda: `__xazina.game` (maydon), `__xazina.app.start(__xazina.levels[17])` — istalgan darajani ochish.
 
+## 9. Minora
+
+- Fayllar: `client/src/games/minora/` — `logic.ts` (siljish, kesish, "Mukammal", kengayish), `art.ts` (koshin bloklar, Samarqand silueti, bulut, oy, sayyora), `index.ts`.
+- Sozlash: `logic.ts` → `PERFECT_TOL` (mukammal chegarasi), `WIDEN`, `speedFor()` (tezlik o'sishi).
+- Botlarda: oddiy o'yinchi 20-33 qavat, o'rtacha ~50 (bulutlar, samolyot), yaxshi o'yinchi 100+ (koinot).
+
+## 10. Penalti
+
+- Fayllar: `client/src/games/penalty/` — `logic.ts` (ligalar, zarba/sakrash fizikasi, seriya qoidalari), `art.ts` (stadion, to'r, o'yinchilar), `index.ts`.
+- Zarba: barmoq to'xtagan joy — nishon; tez surish — kuchli, lekin tarqoq; yoy chizish — qayrilma (+50). Yuqori burchak — "Devyatka" (+100).
+- Qiyinlik: `LEAGUES[].keeper` (raqib darvozabon) va `.shooter` (raqib zarbasi). Botlarda g'alaba: Mahalla ~93%, Jahon ~50-60%.
+- Haqiqiy klub logotiplari yo'q — faqat shahar/davlat nomi va ranglar.
+
+## 11. Bu qaysi davlat?
+
+- Fayllar: `client/src/games/davlat/` — `data.ts` (102 davlat: o'zbekcha nom, poytaxt, hudud), `logic.ts` (savollar, ochko), `geo.ts` (globus, dunyo xaritasi), `geo.json` (siluetlar + xarita).
+- Bayroqlar: `client/public/flags/*.svg` — [flag-icons](https://github.com/lipis/flag-icons) (MIT, litsenziya o'sha papkada).
+  Xarita: Natural Earth ([world-atlas](https://github.com/topojson/world-atlas), ochiq ma'lumot).
+- Davlat qo'shish: `data.ts` ga qator → `node client/tools/geo-build.mjs …` bilan `geo.json` va bayroqlarni qayta yasash.

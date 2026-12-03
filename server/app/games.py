@@ -70,6 +70,16 @@ GAMES: dict[str, GameRules] = {
         score_per_sec=150,
         score_base=2_000,
     ),
+    # Bu qaysi davlat?: 4 hudud + kunlik 0. 15 savol, bir savol <=400 ochko (>=~1 s + ko'rsatish 1,7 s).
+    "davlat": GameRules(
+        id="davlat",
+        title="Bu qaysi davlat?",
+        icon="🌍",
+        max_level=4,
+        max_score=10_000,
+        score_per_sec=250,
+        score_base=1_000,
+    ),
     # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
     # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.
     "xazina": GameRules(

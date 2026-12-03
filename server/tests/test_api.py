@@ -128,6 +128,15 @@ async def test_api() -> None:
             r = await client.post("/api/score", json=bad, headers=hdr(500 + k, "Cheat"))
             assert r.status == 400, (bad, r.status)
 
+        # Bu qaysi davlat?
+        await asyncio.sleep(2.05)
+        dv = {"game": "davlat", "level": 2, "score": 3200, "timeMs": 70_000, "stars": 2, "cleared": 0}
+        r = await client.post("/api/score", json=dv, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        for k, bad in enumerate(({**dv, "level": 5}, {**dv, "score": 9000, "timeMs": 10_000})):
+            r = await client.post("/api/score", json=bad, headers=hdr(600 + k, "Cheat"))
+            assert r.status == 400, (bad, r.status)
+
         # Samarqand Xazinasi
         await asyncio.sleep(2.05)
         xz = {"game": "xazina", "level": 5, "score": 8000, "timeMs": 90_000, "stars": 3, "cleared": 0}

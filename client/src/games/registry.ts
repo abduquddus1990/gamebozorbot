@@ -4,6 +4,7 @@ import { blocksSummary } from './blocks/meta';
 import { xazinaSummary } from './xazina/meta';
 import { minoraSummary } from './minora/meta';
 import { penaltySummary } from './penalty/meta';
+import { davlatSummary } from './davlat/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -49,11 +50,20 @@ export const GAMES: GameMeta[] = [
   {
     id: 'penalty',
     title: 'Penalti',
-    tagline: 'Zarba ham, seyv ham — Mahalladan Jahon chempionatigacha',
+    tagline: 'Zarba ham, seyv ham — Jahon chempionatigacha',
     icon: '⚽️',
     accent: '#34c26a',
     load: () => import('./penalty'),
     summary: penaltySummary,
+  },
+  {
+    id: 'davlat',
+    title: 'Bu qaysi davlat?',
+    tagline: 'Bayroq, xarita, poytaxt — 102 davlat',
+    icon: '🌍',
+    accent: '#7b5cff',
+    load: () => import('./davlat'),
+    summary: davlatSummary,
   },
 ];
 
