@@ -111,12 +111,12 @@ async def test_api() -> None:
         r = await client.get("/api/leaderboard?game=blocks&level=2", headers=hdr(1, "Ali"))
         assert r.status == 400
 
-        # Chitir somsa
+        # Minora
         await asyncio.sleep(2.05)
-        sm = {"game": "somsa", "level": 1, "score": 6000, "timeMs": 360_000, "stars": 0, "cleared": 0}
-        r = await client.post("/api/score", json=sm, headers=hdr(1, "Ali"))
+        mn = {"game": "minora", "level": 1, "score": 990, "timeMs": 49_000, "stars": 0, "cleared": 0}
+        r = await client.post("/api/score", json=mn, headers=hdr(1, "Ali"))
         assert r.status == 200, await r.text()
-        r = await client.post("/api/score", json={**sm, "score": 200_000, "timeMs": 60_000}, headers=hdr(400, "Cheat"))
+        r = await client.post("/api/score", json={**mn, "score": 50_000, "timeMs": 60_000}, headers=hdr(401, "Cheat"))
         assert r.status == 400
 
         # Samarqand Xazinasi

@@ -49,17 +49,16 @@ GAMES: dict[str, GameRules] = {
         score_base=3_000,
         max_time_ms=6 * 3_600_000,
     ),
-    # Chitir somsa (qozonga tashlash merge): cheksiz level=1, kunlik 0. Botlarda: 5-7 daq, ~4000-7500 ochko,
-    # o'rtacha ~15-20 ochko/s. Chegara bemalol yuqori.
-    "somsa": GameRules(
-        id="somsa",
-        title="Chitir somsa",
-        icon="🥟",
+    # Minora (siljuvchi blok): cheksiz level=1, kunlik 0. Botlarda: ~25-200 qavat, <=~45 ochko/s.
+    "minora": GameRules(
+        id="minora",
+        title="Minora",
+        icon="🏗",
         max_level=1,
-        max_score=1_000_000,
-        score_per_sec=120,
-        score_base=5_000,
-        max_time_ms=3 * 3_600_000,
+        max_score=200_000,
+        score_per_sec=150,
+        score_base=1_000,
+        max_time_ms=2 * 3_600_000,
     ),
     # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
     # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.

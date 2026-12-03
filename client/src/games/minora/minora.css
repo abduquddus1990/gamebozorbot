@@ -1,0 +1,86 @@
+/* Minora — faqat shu o'yin ochilganda yuklanadi */
+.screen.mn-bg {
+  background:
+    radial-gradient(70% 40% at 80% 18%, rgba(255, 240, 190, 0.45), transparent 70%),
+    linear-gradient(180deg, #1a1450 0%, #2b56c4 35%, #4fc3ff 70%, #ffe2ae 100%);
+}
+.mn-logo {
+  margin-top: 1vh;
+  text-align: center;
+}
+.mn-tower {
+  display: flex;
+  flex-direction: column-reverse;
+  align-items: center;
+  height: 150px;
+  justify-content: flex-start;
+}
+.mn-tower i {
+  display: block;
+  height: 18px;
+  border-radius: 2px;
+  box-shadow: inset 0 -3px 0 rgba(0, 0, 0, 0.25), 0 2px 6px rgba(0, 0, 0, 0.25);
+  animation: mn-drop 0.5s cubic-bezier(0.3, 1.6, 0.5, 1) both;
+  position: relative;
+}
+.mn-tower i::after {
+  content: '✦ ✦ ✦';
+  position: absolute;
+  inset: 0;
+  color: var(--ink);
+  font-size: 10px;
+  line-height: 18px;
+  letter-spacing: 6px;
+  opacity: 0.85;
+}
+.mn-tower i:nth-child(1) { animation-delay: 0.05s; }
+.mn-tower i:nth-child(2) { animation-delay: 0.15s; }
+.mn-tower i:nth-child(3) { animation-delay: 0.25s; }
+.mn-tower i:nth-child(4) { animation-delay: 0.35s; }
+.mn-tower i:nth-child(5) { animation-delay: 0.45s; }
+.mn-tower i:nth-child(6) { animation-delay: 0.55s; }
+.mn-tower i:nth-child(7) { animation-delay: 0.65s; animation-name: mn-swing; animation-duration: 1.6s; animation-iteration-count: infinite; animation-timing-function: ease-in-out; }
+@keyframes mn-drop {
+  from { transform: translateY(-120px); opacity: 0; }
+}
+@keyframes mn-swing {
+  0%, 100% { transform: translateX(-26px); }
+  50% { transform: translateX(26px); }
+}
+.mn-logo h1 {
+  margin: 10px 0 4px;
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #fff;
+  text-shadow: 0 3px 0 #2c4fb8, 0 6px 18px #000a;
+}
+.mn-floors {
+  color: #fff;
+  font-size: 16px;
+}
+.mn-tap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 18%;
+  text-align: center;
+  color: #fff;
+  font-weight: 800;
+  font-size: 18px;
+  text-shadow: 0 2px 8px #000a;
+  pointer-events: none;
+  animation: mn-pulse 1.2s ease-in-out infinite;
+}
+@keyframes mn-pulse {
+  50% { opacity: 0.4; transform: scale(0.96); }
+}
+.mn-height {
+  margin: 4px 0 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.mn-height b {
+  color: #ffd23f;
+  font-size: 30px;
+}
