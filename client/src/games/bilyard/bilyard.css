@@ -1,0 +1,144 @@
+/* Bilyard — faqat shu o'yin ochilganda yuklanadi */
+.screen.bl-bg {
+  background:
+    radial-gradient(70% 45% at 50% 30%, rgba(255, 210, 140, 0.25), transparent 70%),
+    radial-gradient(90% 60% at 50% 60%, #1f7a45 0%, #0e3d24 60%, #08170e 100%);
+}
+.bl-logo { text-align: center; margin-top: 1vh; }
+.bl-rack {
+  position: relative;
+  width: 120px;
+  height: 96px;
+  margin: 0 auto;
+}
+.bl-rack i {
+  position: absolute;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffaf0, #e6d6b0 60%, #a89363);
+  color: #2a1e10;
+  font: 800 13px/34px system-ui, sans-serif;
+  font-style: normal;
+  text-align: center;
+  box-shadow: 0 4px 8px #0008;
+}
+.bl-rack i:nth-child(1) { left: 43px; top: 0; }
+.bl-rack i:nth-child(2) { left: 26px; top: 29px; }
+.bl-rack i:nth-child(3) { left: 60px; top: 29px; }
+.bl-rack i:nth-child(4) { left: 9px; top: 58px; }
+.bl-rack i:nth-child(5) { left: 43px; top: 58px; }
+.bl-rack i:nth-child(6) { left: 77px; top: 58px; }
+.bl-rack b {
+  position: absolute;
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #ff8a80, #d8342c 60%, #7a120c);
+  left: -40px;
+  bottom: -14px;
+  box-shadow: 0 4px 8px #0008;
+  animation: bl-roll 2.2s ease-in-out infinite;
+}
+@keyframes bl-roll {
+  0%, 30% { transform: translate(0, 0); }
+  55% { transform: translate(58px, -34px); }
+  100% { transform: translate(0, 0); }
+}
+.bl-logo h1 {
+  margin: 12px 0 2px;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 4px;
+  color: #fff;
+  text-shadow: 0 3px 0 #0e3d24, 0 6px 18px #000a;
+}
+.bl-bots { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.bl-bots .btn { padding: 12px 4px; font-size: 14px; display: flex; flex-direction: column; align-items: center; gap: 2px; }
+.bl-bots .btn small { font-size: 11px; opacity: 0.8; min-height: 13px; }
+
+.bl-hud { display: flex; align-items: center; gap: 8px; }
+.bl-score { flex: 1; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; min-width: 0; }
+.bl-p {
+  background: rgba(10, 20, 14, 0.75);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 10px;
+  padding: 4px 8px;
+  transition: 0.25s;
+  min-width: 0;
+}
+.bl-p.on { border-color: #ffd23f; box-shadow: 0 0 12px rgba(255, 210, 63, 0.45); }
+.bl-n { display: block; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.bl-dots { display: flex; gap: 2px; margin-top: 3px; }
+.bl-dots i { width: 9px; height: 9px; border-radius: 50%; background: rgba(255, 255, 255, 0.15); }
+.bl-dots i.on { background: radial-gradient(circle at 35% 30%, #fffaf0, #d9c79a); box-shadow: 0 0 4px #fff8; }
+.bl-msg {
+  position: absolute;
+  left: 50%;
+  top: 70px;
+  transform: translateX(-50%) scale(0.9);
+  background: rgba(8, 14, 10, 0.85);
+  border-radius: 14px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: 15px;
+  white-space: nowrap;
+  opacity: 0;
+  transition: 0.2s;
+  pointer-events: none;
+}
+.bl-msg.on { opacity: 1; transform: translateX(-50%) scale(1); }
+.bl-power {
+  position: absolute;
+  right: 8px;
+  top: 22%;
+  bottom: calc(70px + 8%);
+  width: 46px;
+  border-radius: 23px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.1), rgba(0, 0, 0, 0.35));
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  overflow: hidden;
+  pointer-events: auto;
+  touch-action: none;
+}
+.bl-pfill {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 0;
+  background: linear-gradient(180deg, #3ddc6a, #ffd23f 60%, #ff4d5e);
+  transition: height 0.04s;
+}
+.bl-power small {
+  position: absolute;
+  bottom: 8px;
+  left: 0;
+  right: 0;
+  text-align: center;
+  font-size: 9px;
+  font-weight: 900;
+  letter-spacing: 1px;
+  color: rgba(255, 255, 255, 0.75);
+}
+.bl-fine {
+  position: absolute;
+  left: 12px;
+  right: 70px;
+  bottom: 12px;
+  height: 46px;
+  border-radius: 23px;
+  background: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.18) 0 2px, transparent 2px 12px), rgba(0, 0, 0, 0.45);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 12px;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  pointer-events: auto;
+  touch-action: none;
+}
+.bl-fine i { font-style: normal; }
+.bl-final b { font-size: 42px; font-weight: 900; }
+.muted.small { font-size: 11px; }

@@ -35,6 +35,20 @@ def hub_kb(url: str) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(inline_keyboard=rows)
 
 
+def room_notifier(bot: Bot, cfg: Config):
+    """Online o'yinda raqibga: "Sening navbating!" + o'sha xonani ochadigan tugma."""
+
+    async def notify(uid: int, text: str, game: str, rid: str) -> None:
+        rules = GAMES.get(game)
+        title = f"{rules.icon} {rules.title}" if rules else game
+        kb = InlineKeyboardMarkup(
+            inline_keyboard=[[InlineKeyboardButton(text="▶ O'yinni ochish", web_app=WebAppInfo(url=f"{cfg.webapp_url}/?game={game}_r{rid}"))]]
+        )
+        await bot.send_message(uid, f"{title}\n{html.escape(text)}", reply_markup=kb)
+
+    return notify
+
+
 def build(cfg: Config, db: DB) -> tuple[Bot, Dispatcher]:
     bot = Bot(cfg.bot_token, default=DefaultBotProperties(parse_mode=ParseMode.HTML))
     dp = Dispatcher()

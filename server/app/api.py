@@ -182,7 +182,7 @@ async def get_me(request: web.Request) -> web.Response:
 
 
 def create_app(cfg: Config, db: DB) -> web.Application:
-    app = web.Application(middlewares=[cors_mw, auth_mw], client_max_size=16 * 1024)
+    app = web.Application(middlewares=[cors_mw, auth_mw], client_max_size=96 * 1024)
     app[CFG_KEY] = cfg
     app[DB_KEY] = db
     app[RATE_KEY] = {}
@@ -191,6 +191,9 @@ def create_app(cfg: Config, db: DB) -> web.Application:
     app.router.add_get("/api/leaderboard", get_board)
     app.router.add_get("/api/me", get_me)
     app.router.add_post("/api/log", post_log)
+    from .rooms import setup_rooms
+
+    setup_rooms(app)
 
     # Lokal sinov: statik fayllarni ham shu server beradi (serverda buni nginx qiladi)
     if cfg.static_dir:

@@ -159,6 +159,36 @@ async def test_api() -> None:
         r = await client.post("/api/log", data="emas json")
         assert r.status in (400, 429)
 
+        # Online xona: yaratish → do'st qo'shiladi → navbat bilan yurish → long-poll
+        r = await client.post("/api/room", json={"game": "bilyard", "state": {"balls": [1, 2]}}, headers=hdr(1, "Ali"))
+        room = await r.json()
+        assert r.status == 200 and room["seat"] == 0 and room["status"] == "wait" and len(room["id"]) == 8, room
+        rid = room["id"]
+        assert (await client.post("/api/room", json={"game": "shaxmat"}, headers=hdr(1, "Ali"))).status == 400
+        r = await client.post("/api/room/join", json={"id": rid}, headers=hdr(2, "Vali"))
+        j = await r.json()
+        assert j["seat"] == 1 and j["status"] == "play" and j["names"] == ["Ali", "Vali"], j
+        r = await client.post("/api/room/join", json={"id": rid}, headers=hdr(3, "Uchinchi"))
+        assert (await r.json())["seat"] == -1  # uchinchi kishi — faqat tomoshabin
+        ver = j["ver"]
+        r = await client.post("/api/room/move", json={"id": rid, "ver": ver, "state": {"x": 1}, "turn": 0}, headers=hdr(2, "Vali"))
+        assert r.status == 409  # navbat Ali'da
+        poll = asyncio.ensure_future(client.get(f"/api/room?id={rid}&since={ver}", headers=hdr(2, "Vali")))
+        await asyncio.sleep(0.2)
+        assert not poll.done()  # yangilik yo'q — kutyapti
+        r = await client.post("/api/room/move", json={"id": rid, "ver": ver, "state": {"x": 1}, "turn": 1}, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        got = await (await asyncio.wait_for(poll, 3)).json()
+        assert got["ver"] == ver + 1 and got["turn"] == 1 and got["state"] == {"x": 1}, got
+        r = await client.post("/api/room/move", json={"id": rid, "ver": ver, "state": {}, "turn": 0}, headers=hdr(2, "Vali"))
+        assert r.status == 409  # eski versiya
+        r = await client.post("/api/room/move", json={"id": rid, "ver": ver + 1, "state": {"w": 1}, "turn": 0, "status": "done"}, headers=hdr(2, "Vali"))
+        assert (await r.json())["status"] == "done"
+        r = await client.post("/api/room/move", json={"id": rid, "ver": ver + 2, "state": {}, "turn": 1}, headers=hdr(1, "Ali"))
+        assert r.status == 409  # tugagan
+        r = await client.post("/api/room", json={"game": "nard", "state": "x" * 70_000}, headers=hdr(1, "Ali"))
+        assert r.status == 413
+
         # Kunlik hisobot: ilovani ochganlar va o'yinlar bo'yicha
         rep = await db.day_report(day)
         games = {g["game"]: g for g in rep["games"]}

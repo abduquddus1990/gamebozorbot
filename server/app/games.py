@@ -37,6 +37,18 @@ GAMES: dict[str, GameRules] = {
         score_per_sec=250,
         score_base=1_000,
     ),
+    # Bilyard: faqat botni yutganda natija (level 1..3 = bot darajasi). Ochko <= 100*8 + 300.
+    "bilyard": GameRules(
+        id="bilyard",
+        title="Bilyard 3D",
+        icon="🎱",
+        max_level=3,
+        max_score=1_100,
+        score_per_sec=100,
+        score_base=1_100,
+        min_time_ms=10_000,
+        has_daily=False,
+    ),
     "ball": GameRules(
         id="ball",
         title="Ball ×3 Breakout",

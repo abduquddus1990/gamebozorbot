@@ -18,7 +18,8 @@ async def main() -> None:
     db = DB(config.db_path)
     await db.open()
 
-    runner = web.AppRunner(create_app(config, db), access_log=None)
+    app = create_app(config, db)
+    runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, config.api_host, config.api_port).start()
     log.info("API: http://%s:%s", config.api_host, config.api_port)
@@ -28,6 +29,10 @@ async def main() -> None:
             from app.bot import build
 
             bot, dp = build(config, db)
+            from app.rooms import HUB_KEY
+            from app.bot import room_notifier
+
+            app[HUB_KEY].notify = room_notifier(bot, config)
             log.info("Bot ishga tushdi")
             await dp.start_polling(bot, handle_signals=False, allowed_updates=dp.resolve_used_update_types())
         else:

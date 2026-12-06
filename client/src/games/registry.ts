@@ -5,6 +5,7 @@ import { xazinaSummary } from './xazina/meta';
 import { minoraSummary } from './minora/meta';
 import { penaltySummary } from './penalty/meta';
 import { davlatSummary } from './davlat/meta';
+import { bilyardSummary } from './bilyard/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -19,6 +20,15 @@ export const GAMES: GameMeta[] = [
     accent: '#7b5cff',
     load: () => import('./davlat'),
     summary: davlatSummary,
+  },
+  {
+    id: 'bilyard',
+    title: 'Bilyard 3D',
+    tagline: 'Erkin piramida — bot yoki do‘st bilan online',
+    icon: '🎱',
+    accent: '#1f9a55',
+    load: () => import('./bilyard'),
+    summary: bilyardSummary,
   },
   {
     id: 'ball',

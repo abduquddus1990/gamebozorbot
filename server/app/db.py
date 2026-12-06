@@ -65,6 +65,22 @@ CREATE TABLE IF NOT EXISTS game_plays (
     plays INTEGER NOT NULL DEFAULT 1,
     PRIMARY KEY (day, game, user_id)
 );
+-- Online xonalar (do'st bilan navbatma-navbat): holat — klientning JSON'i
+CREATE TABLE IF NOT EXISTS rooms (
+    id TEXT PRIMARY KEY,
+    game TEXT NOT NULL,
+    p0 INTEGER NOT NULL,
+    p1 INTEGER,
+    n0 TEXT NOT NULL DEFAULT '',
+    n1 TEXT NOT NULL DEFAULT '',
+    state TEXT NOT NULL DEFAULT '',
+    turn INTEGER NOT NULL DEFAULT 0,
+    status TEXT NOT NULL DEFAULT 'wait',
+    ver INTEGER NOT NULL DEFAULT 0,
+    created_at INTEGER NOT NULL,
+    updated_at INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_rooms_p0 ON rooms(p0, created_at);
 CREATE TABLE IF NOT EXISTS settings (
     key TEXT PRIMARY KEY,
     value TEXT NOT NULL
@@ -138,6 +154,40 @@ class DB:
             (day_of(time.time()), game, uid),
         )
         await self.c.commit()
+
+    # ------------------------------------------------------------------ online xonalar
+
+    async def room_create(self, rid: str, game: str, uid: int, name: str, state: str) -> None:
+        now = int(time.time())
+        await self.c.execute(
+            "INSERT INTO rooms(id, game, p0, n0, state, created_at, updated_at) VALUES(?,?,?,?,?,?,?)",
+            (rid, game, uid, name, state, now, now),
+        )
+        # 14 kundan eski xonalar o'chadi
+        await self.c.execute("DELETE FROM rooms WHERE updated_at < ?", (now - 14 * 86400,))
+        await self.c.commit()
+
+    async def room_get(self, rid: str) -> dict | None:
+        r = await (await self.c.execute("SELECT * FROM rooms WHERE id = ?", (rid,))).fetchone()
+        return dict(r) if r else None
+
+    async def room_join(self, rid: str, uid: int, name: str) -> None:
+        await self.c.execute(
+            "UPDATE rooms SET p1 = ?, n1 = ?, status = 'play', ver = ver + 1, updated_at = ? WHERE id = ? AND p1 IS NULL",
+            (uid, name, int(time.time()), rid),
+        )
+        await self.c.commit()
+
+    async def room_update(self, rid: str, state: str, turn: int, status: str) -> None:
+        await self.c.execute(
+            "UPDATE rooms SET state = ?, turn = ?, status = ?, ver = ver + 1, updated_at = ? WHERE id = ?",
+            (state, turn, status, int(time.time()), rid),
+        )
+        await self.c.commit()
+
+    async def rooms_created_recently(self, uid: int, seconds: int) -> int:
+        r = await (await self.c.execute("SELECT COUNT(*) FROM rooms WHERE p0 = ? AND created_at > ?", (uid, int(time.time()) - seconds))).fetchone()
+        return int(r[0])
 
     async def get_setting(self, key: str) -> str | None:
         r = await (await self.c.execute("SELECT value FROM settings WHERE key = ?", (key,))).fetchone()

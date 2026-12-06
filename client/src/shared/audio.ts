@@ -152,6 +152,29 @@ export const sfx = {
     tone(1890, 0.35, 'sine', 0.12, 0, 0.97);
     tone(620, 0.25, 'square', 0.06);
   },
+  /** Bilyard: shar sharga urildi (kuchiga qarab). */
+  clack(v: number): void {
+    const now = performance.now();
+    if (now - lastBrick < 25) return;
+    lastBrick = now;
+    const k = Math.min(1, v / 40);
+    tone(1900 + Math.random() * 500, 0.035, 'triangle', 0.08 + k * 0.32);
+    noise(0.03, 0.05 + k * 0.2, 4200, 0, 1.5, 0.002);
+  },
+  /** Bilyard: bort. */
+  rail(v: number): void {
+    tone(150, 0.08, 'sine', Math.min(0.3, 0.05 + v / 120));
+  },
+  /** Bilyard: luzaga tushdi. */
+  pocket(): void {
+    tone(180, 0.16, 'sine', 0.35, 0, 0.6);
+    tone(120, 0.2, 'triangle', 0.2, 0.08, 0.7);
+  },
+  /** Bilyard: kiy bitonga tegdi. */
+  cue(power: number): void {
+    tone(900, 0.04, 'triangle', 0.12 + power * 0.25);
+    noise(0.04, 0.1 + power * 0.2, 2500, 0, 1.2, 0.002);
+  },
   lose(): void {
     [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.25, i * 0.15));
   },

@@ -267,3 +267,18 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 - Hisobot: ilovani ochganlar, o'ynaganlar, yangi va jami foydalanuvchilar, har bir o'yin (kishi · marta), 7 kunlik grafik, Mini App xatolari.
 - Bot buyruqlari (faqat admin): `/hisobot` — kecha va bugun hozirgacha, `/kanal` — kanal holati, `/stats`, `/errors`.
 - Ma'lumot: `activity` (kim qaysi kuni ilovani ochdi) va `game_plays` (kim qaysi o'yinni necha marta) jadvallari; kanal ID — `server/data/alert_chat`.
+
+## 13. Online xonalar (do'st bilan)
+
+- Server: `server/app/rooms.py` — `POST /api/room` (yaratish), `/api/room/join`, `GET /api/room?id&since` (25 s kutish, long-poll), `POST /api/room/move`.
+  Server o'yin qoidalarini bilmaydi: holat — klient JSON'i (≤64 KB); faqat navbat (`turn`) va versiya (`ver`) tekshiriladi.
+  Raqib ilovada bo'lmasa — bot unga "⏳ Sening navbating!" + o'yinni ochish tugmasini yuboradi (bir xonadan 2 daqiqada ko'pi bilan 1 marta).
+- Klient: `client/src/shared/room.ts` (`Room.create/join`, `listen`, `send`). Havola: `t.me/<bot>/app?startapp=<o'yin>_r<XONA>`.
+- Xonalar 14 kundan keyin o'chadi.
+
+## 14. Bilyard 3D
+
+- Fayllar: `client/src/games/bilyard/` — `logic.ts` (fizika, qoidalar, bot), `render.ts` (Three.js sahna), `index.ts`.
+- Fizika deterministik: qadamda faqat + − × ÷ √. Online'da zarba yo'nalish vektori bilan yuboriladi va raqib telefonida aynan qayta hisoblanadi.
+- Qoidalar (erkin piramida): istalgan shar istalgan luzaga = 1 ochko, 8 ochko — g'alaba. Jarima (biton tushdi / hech narsaga tegmadi): tushgan sharlar va o'yinchining bitta shari stolga qaytadi, raqib bitonni "uy"ga qo'yadi.
+- Bot: `BOTS` (Oson/O'rta/Usta) — xato burchagi va eng yaxshi zarbani tanlash ehtimoli.
