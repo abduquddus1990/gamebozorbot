@@ -27,6 +27,16 @@ class GameRules:
 
 
 GAMES: dict[str, GameRules] = {
+    # Bu qaysi davlat?: 4 hudud + kunlik 0. 15 savol, bir savol <=400 ochko (>=~1 s + ko'rsatish 1,7 s).
+    "davlat": GameRules(
+        id="davlat",
+        title="Bu qaysi davlat?",
+        icon="🌍",
+        max_level=4,
+        max_score=10_000,
+        score_per_sec=250,
+        score_base=1_000,
+    ),
     "ball": GameRules(
         id="ball",
         title="Ball ×3 Breakout",
@@ -37,17 +47,16 @@ GAMES: dict[str, GameRules] = {
         score_base=20_000,
         win_min_cleared=0.95,
     ),
-    # Blok Puzzle: darajalar yo'q — cheksiz rejim level=1 (umumiy rekordlar), kunlik = 0.
-    # Sinovda bir yurishda ~300 gacha, o'rtacha ~10-20 ochko/yurish; 100/soniya bilan katta zaxira bor.
-    "blocks": GameRules(
-        id="blocks",
-        title="Blok Puzzle",
-        icon="🧩",
-        max_level=1,
-        max_score=2_000_000,
-        score_per_sec=100,
-        score_base=3_000,
-        max_time_ms=6 * 3_600_000,
+    # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
+    # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.
+    "xazina": GameRules(
+        id="xazina",
+        title="Samarqand Xazinasi",
+        icon="💎",
+        max_level=30,
+        max_score=150_000,
+        score_per_sec=2_000,
+        score_base=20_000,
     ),
     # Minora (siljuvchi blok): cheksiz level=1, kunlik 0. Botlarda: ~25-200 qavat, <=~45 ochko/s.
     "minora": GameRules(
@@ -70,26 +79,17 @@ GAMES: dict[str, GameRules] = {
         score_per_sec=150,
         score_base=2_000,
     ),
-    # Bu qaysi davlat?: 4 hudud + kunlik 0. 15 savol, bir savol <=400 ochko (>=~1 s + ko'rsatish 1,7 s).
-    "davlat": GameRules(
-        id="davlat",
-        title="Bu qaysi davlat?",
-        icon="🌍",
-        max_level=4,
-        max_score=10_000,
-        score_per_sec=250,
-        score_base=1_000,
-    ),
-    # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
-    # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.
-    "xazina": GameRules(
-        id="xazina",
-        title="Samarqand Xazinasi",
-        icon="💎",
-        max_level=30,
-        max_score=150_000,
-        score_per_sec=2_000,
-        score_base=20_000,
+    # Blok Puzzle: darajalar yo'q — cheksiz rejim level=1 (umumiy rekordlar), kunlik = 0.
+    # Sinovda bir yurishda ~300 gacha, o'rtacha ~10-20 ochko/yurish; 100/soniya bilan katta zaxira bor.
+    "blocks": GameRules(
+        id="blocks",
+        title="Blok Puzzle",
+        icon="🧩",
+        max_level=1,
+        max_score=2_000_000,
+        score_per_sec=100,
+        score_base=3_000,
+        max_time_ms=6 * 3_600_000,
     ),
 }
 
