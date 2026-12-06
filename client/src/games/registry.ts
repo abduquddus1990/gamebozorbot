@@ -12,6 +12,15 @@ import { davlatSummary } from './davlat/meta';
  */
 export const GAMES: GameMeta[] = [
   {
+    id: 'davlat',
+    title: 'Bu qaysi davlat?',
+    tagline: 'Bayroq, xarita, poytaxt — 102 davlat',
+    icon: '🌍',
+    accent: '#7b5cff',
+    load: () => import('./davlat'),
+    summary: davlatSummary,
+  },
+  {
     id: 'ball',
     title: 'Ball ×3 Breakout',
     tagline: "Yuzlab to'p, devorlar va 8 xil bonus",
@@ -19,15 +28,6 @@ export const GAMES: GameMeta[] = [
     accent: '#f26b5b',
     load: () => import('./ball'),
     summary: ballSummary,
-  },
-  {
-    id: 'blocks',
-    title: 'Blok Puzzle',
-    tagline: "8×8 maydon, qatorlarni to'ldir",
-    icon: '🧩',
-    accent: '#16b6d9',
-    load: () => import('./blocks'),
-    summary: blocksSummary,
   },
   {
     id: 'xazina',
@@ -57,13 +57,13 @@ export const GAMES: GameMeta[] = [
     summary: penaltySummary,
   },
   {
-    id: 'davlat',
-    title: 'Bu qaysi davlat?',
-    tagline: 'Bayroq, xarita, poytaxt — 102 davlat',
-    icon: '🌍',
-    accent: '#7b5cff',
-    load: () => import('./davlat'),
-    summary: davlatSummary,
+    id: 'blocks',
+    title: 'Blok Puzzle',
+    tagline: "8×8 maydon, qatorlarni to'ldir",
+    icon: '🧩',
+    accent: '#16b6d9',
+    load: () => import('./blocks'),
+    summary: blocksSummary,
   },
 ];
 
