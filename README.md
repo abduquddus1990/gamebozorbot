@@ -257,3 +257,13 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 - Bayroqlar: `client/public/flags/*.svg` — [flag-icons](https://github.com/lipis/flag-icons) (MIT, litsenziya o'sha papkada).
   Xarita: Natural Earth ([world-atlas](https://github.com/topojson/world-atlas), ochiq ma'lumot).
 - Davlat qo'shish: `data.ts` ga qator → `node client/tools/geo-build.mjs …` bilan `geo.json` va bayroqlarni qayta yasash.
+
+## 12. Kuzatuv kanali va kunlik hisobot
+
+- Telegram'da **yopiq kanal** oching → *Administratorlar* → botni qo'shing (xabar yozish huquqi bilan).
+  Bot o'zi ulanadi va kanalga "✅ Kuzatuv kanali ulandi" deb yozadi. Ulashni faqat `ADMIN_IDS` dagi odam qila oladi.
+- Kanalga keladi: server-monitor ogohlantirishlari (xizmatlar, sayt, SSL, xotira, xatolar) va har kuni **09:00** (Toshkent) da kechagi kun hisoboti.
+  Kanal ulanmagan yoki o'chirilgan bo'lsa — xabarlar avvalgidek adminning bot chatiga boradi.
+- Hisobot: ilovani ochganlar, o'ynaganlar, yangi va jami foydalanuvchilar, har bir o'yin (kishi · marta), 7 kunlik grafik, Mini App xatolari.
+- Bot buyruqlari (faqat admin): `/hisobot` — kecha va bugun hozirgacha, `/kanal` — kanal holati, `/stats`, `/errors`.
+- Ma'lumot: `activity` (kim qaysi kuni ilovani ochdi) va `game_plays` (kim qaysi o'yinni necha marta) jadvallari; kanal ID — `server/data/alert_chat`.

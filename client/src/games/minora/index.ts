@@ -14,6 +14,9 @@ import type { GameContext, GameHandle, GameModule } from '../types';
 
 const GAME_ID = 'minora';
 const MAX_TIME_MS = 2 * 3600 * 1000;
+/** Kran blokni minora tepasidan shuncha balandlikda ushlab turadi. */
+const HOVER = 3 * BH;
+const DROP_G = 2600; // tushish tezlanishi (dunyo birligi / s²)
 
 type Mode = 'endless' | 'daily';
 
@@ -100,6 +103,11 @@ class MinoraApp implements GameHandle {
   private shake = 0;
   private overAt = 0;
   private shown = false;
+  /** Krandan qo'yib yuborilgan, hali qo'nmagan blok. */
+  private dropping: { b: Block; y: number; vy: number; res: DropResult } | null = null;
+  /** Yangi blok kran bilan pastga tushirilayotgan payt (silliq paydo bo'lish). */
+  private lowerAt = 0;
+  private hookUp: { x: number; t0: number } | null = null;
 
   constructor(private ctx: GameContext) {}
 
@@ -154,7 +162,7 @@ class MinoraApp implements GameHandle {
          <button class="btn" data-act="board">🏆 Reyting</button>
          <button class="btn ghost" data-act="mute">${settings.data.muted ? '🔇 Tovush o‘chiq' : '🔊 Tovush yoqiq'}</button>
        </div>
-       <p class="hint">Ekranga bos — blok tushadi. Pastdagidan chiqib qolgan qismi kesilib ketadi. Aniq tushirsang — <b>Mukammal!</b>, ketma-ket 3 ta mukammal blokni kengaytiradi. Shahardan bulutlarga, undan koinotgacha qur!</p>`,
+       <p class="hint">Kran blokni u yoqdan-bu yoqqa olib yuradi. Ekranga bos — blok pastga tushadi. Pastdagidan chiqib qolgan qismi kesilib ketadi. Aniq tushirsang — <b>Mukammal!</b>, ketma-ket mukammallar blokni kengaytiradi. Shahardan bulutlarga, undan koinotgacha qur!</p>`,
     );
     (this.ui.firstElementChild as HTMLElement).classList.add('mn-bg');
     bind(this.ui, {
@@ -224,6 +232,9 @@ class MinoraApp implements GameHandle {
     this.zoom = 1;
     this.overAt = 0;
     this.shown = false;
+    this.dropping = null;
+    this.hookUp = null;
+    this.lowerAt = performance.now();
 
     render(
       this.ui,
@@ -232,7 +243,7 @@ class MinoraApp implements GameHandle {
          <div class="hud-c"><span id="m-score">0</span></div>
          <div class="hud-r mn-floors">🏗 <b id="m-floors">0</b></div>
        </div>
-       <div class="mn-tap">Bos — blok tushadi</div>`,
+       <div class="mn-tap">Bos — kran blokni tushiradi</div>`,
       'screen game',
     );
     bind(this.ui, { pause: this.showPause });
@@ -342,11 +353,15 @@ class MinoraApp implements GameHandle {
   private onDown = (e: PointerEvent): void => {
     e.preventDefault();
     const g = this.game;
-    if (!g || this.paused || g.over) return;
+    if (!g || this.paused || g.over || this.dropping) return;
     unlockAudio();
-    const cur = { ...g.cur };
+    const cur: Block = { x: g.cur.x, w: g.cur.w, pal: g.cur.pal, gold: g.cur.gold };
     const res = g.drop();
-    this.onDrop(res, cur, performance.now());
+    // natija hisoblandi, lekin ko'rinishda blok krandan tushib, qo'nganda "sodir bo'ladi"
+    this.dropping = { b: cur, y: res.floor * BH + HOVER, vy: -40, res };
+    this.hookUp = { x: cur.x + cur.w / 2, t0: performance.now() };
+    sfx.swap();
+    telegram.haptic('light');
     this.ui.querySelector('.mn-tap')?.remove();
   };
 
@@ -430,9 +445,22 @@ class MinoraApp implements GameHandle {
     const dt = Math.min(0.05, (now - this.last) / 1000);
     this.last = now;
     if (!this.paused) {
-      g.step(dt * 1000);
+      if (this.dropping) {
+        const d = this.dropping;
+        d.vy -= DROP_G * dt;
+        d.y += d.vy * dt;
+        const land = d.res.floor * BH;
+        if (d.y <= land) {
+          this.dropping = null;
+          this.onDrop(d.res, d.b, now);
+          if (d.res.kind !== 'miss') {
+            this.shake = Math.max(this.shake, 0.08);
+            this.lowerAt = now;
+          }
+        }
+      } else g.step(dt * 1000);
       // kamera va yakuniy uzoqlashish
-      if (g.over) {
+      if (g.over && this.overAt) {
         const k = Math.min(1, (now - this.overAt) / 1300);
         const fit = Math.min(1, (this.ch * 0.72) / ((g.blocks.length * BH + 40) * this.scale));
         this.zoom = 1 + (fit - 1) * (1 - Math.pow(1 - k, 3));
@@ -552,7 +580,9 @@ class MinoraApp implements GameHandle {
     // --- minora
     const n = g.blocks.length;
     const yTop = this.cam + this.ch / S;
-    for (let i = 0; i < n; i++) {
+    // tushayotgan blok hali qo'nmagan — minorada ko'rsatmaymiz
+    const shown = this.dropping && this.dropping.res.kind !== 'miss' ? n - 1 : n;
+    for (let i = 0; i < shown; i++) {
       const y = i * BH;
       if (y > yTop || (i + 1) * BH < this.cam - 10) continue;
       this.drawBlock(c, g.blocks[i], y, shx);
@@ -573,30 +603,41 @@ class MinoraApp implements GameHandle {
       }
     }
 
-    // siljuvchi blok va kran arqoni
-    if (!g.over) {
+    // kran: tepada strela, aravacha, tros, ilmoq va osilgan blok
+    const jibY = 16;
+    this.drawJib(c, jibY, t);
+    if (this.dropping) {
+      const d = this.dropping;
+      this.drawBlock(c, d.b, d.y, 0, d.b.gold ? 0.6 : 0);
+    }
+    if (this.hookUp && !this.dropping && now - this.hookUp.t0 > 400) this.hookUp = null;
+    if (!g.over && !this.dropping) {
       const cur = g.cur;
-      const y = n * BH;
+      const k = Math.min(1, (now - this.lowerAt) / 260);
+      const lift = (1 - k) * (1 - k) * 140;
+      const y = n * BH + HOVER + lift;
       const cx = this.sx(cur.x + cur.w / 2);
-      c.strokeStyle = 'rgba(40,40,60,0.6)';
-      c.lineWidth = 1.5;
+      // tushish yo'lagi: blok chetlaridan minora tepasigacha
+      const top = this.sy(n * BH);
+      c.strokeStyle = 'rgba(255,255,255,0.22)';
+      c.setLineDash([3, 5]);
+      c.lineWidth = 1;
       c.beginPath();
-      c.moveTo(cx - 14 * S, this.sy(y + BH));
-      c.lineTo(cx, this.sy(y + BH + 14));
-      c.lineTo(cx + 14 * S, this.sy(y + BH));
-      c.moveTo(cx, this.sy(y + BH + 14));
-      c.lineTo(cx, 0);
+      for (const ex of [cur.x, cur.x + cur.w]) {
+        c.moveTo(this.sx(ex), this.sy(y));
+        c.lineTo(this.sx(ex), top);
+      }
       c.stroke();
-      c.fillStyle = '#ffb02e';
-      c.beginPath();
-      c.arc(cx, this.sy(y + BH + 14), 3 * S, 0, Math.PI * 2);
-      c.fill();
-      // tushadigan joy soyasi
-      const tp = g.top;
-      c.fillStyle = 'rgba(255,255,255,0.12)';
-      c.fillRect(this.sx(cur.x), this.sy(y), cur.w * S, 3 * S);
+      c.setLineDash([]);
+      c.fillStyle = 'rgba(255,255,255,0.16)';
+      c.fillRect(this.sx(cur.x), top - 2 * S, cur.w * S, 3 * S);
+      this.drawHook(c, cx, jibY, this.sy(y + BH), true);
       this.drawBlock(c, cur, y, 0, cur.gold ? 0.5 + 0.5 * Math.sin(t * 8) : 0);
-      void tp;
+    } else if (this.hookUp) {
+      // bo'shagan ilmoq yuqoriga qaytadi
+      const k = Math.min(1, (now - this.hookUp.t0) / 400);
+      const hy = this.sy(n * BH + HOVER + BH) - k * k * (this.sy(n * BH + HOVER + BH) - jibY - 30);
+      this.drawHook(c, this.sx(this.hookUp.x), jibY, hy, false);
     }
 
     // tushayotgan bo'laklar
@@ -668,6 +709,71 @@ class MinoraApp implements GameHandle {
         c.fillText(this.banner.text, this.cw / 2, by, bw - 24);
         c.globalAlpha = 1;
       }
+    }
+  }
+
+  /** Kran strelasi (ekran tepasida, panjarali sariq to'sin). */
+  private drawJib(c: CanvasRenderingContext2D, y: number, t: number): void {
+    const h = 12;
+    c.fillStyle = '#f5b301';
+    c.fillRect(0, y - h / 2, this.cw, 2.5);
+    c.fillRect(0, y + h / 2 - 2.5, this.cw, 2.5);
+    c.strokeStyle = '#f5b301';
+    c.lineWidth = 1.6;
+    c.beginPath();
+    for (let x = -h; x < this.cw + h; x += h) {
+      c.moveTo(x, y + h / 2);
+      c.lineTo(x + h / 2, y - h / 2);
+      c.lineTo(x + h, y + h / 2);
+    }
+    c.stroke();
+    // ogohlantirish chiroqchalari
+    c.fillStyle = Math.sin(t * 4) > 0 ? '#ff3b30' : '#7a1a14';
+    c.beginPath();
+    c.arc(6, y - h / 2 - 2, 2.5, 0, Math.PI * 2);
+    c.arc(this.cw - 6, y - h / 2 - 2, 2.5, 0, Math.PI * 2);
+    c.fill();
+  }
+
+  /** Aravacha + tros + ilmoq; loaded — blokka ikki arqon bilan ulangan. */
+  private drawHook(c: CanvasRenderingContext2D, x: number, jibY: number, hookY: number, loaded: boolean): void {
+    const S = this.S;
+    // aravacha
+    c.fillStyle = '#2b2f3a';
+    c.fillRect(x - 9, jibY - 4, 18, 9);
+    c.fillStyle = '#9aa3b5';
+    c.beginPath();
+    c.arc(x - 5, jibY - 5, 2, 0, Math.PI * 2);
+    c.arc(x + 5, jibY - 5, 2, 0, Math.PI * 2);
+    c.fill();
+    // tros
+    const ringY = hookY - 16 * S;
+    c.strokeStyle = 'rgba(30,30,40,0.85)';
+    c.lineWidth = 1.4;
+    c.beginPath();
+    c.moveTo(x - 2, jibY + 5);
+    c.lineTo(x - 2, ringY);
+    c.moveTo(x + 2, jibY + 5);
+    c.lineTo(x + 2, ringY);
+    c.stroke();
+    // ilmoq bloki
+    c.fillStyle = '#ffb02e';
+    c.fillRect(x - 5 * S, ringY - 3 * S, 10 * S, 7 * S);
+    c.strokeStyle = '#3a3f4b';
+    c.lineWidth = 2;
+    c.beginPath();
+    c.arc(x, ringY + 8 * S, 3.5 * S, -Math.PI * 0.1, Math.PI * 1.25);
+    c.stroke();
+    if (loaded && this.game) {
+      const cur = this.game.cur;
+      c.strokeStyle = 'rgba(30,30,40,0.7)';
+      c.lineWidth = 1.2;
+      c.beginPath();
+      c.moveTo(x, ringY + 6 * S);
+      c.lineTo(this.sx(cur.x + Math.min(10, cur.w * 0.15)), hookY);
+      c.moveTo(x, ringY + 6 * S);
+      c.lineTo(this.sx(cur.x + cur.w - Math.min(10, cur.w * 0.15)), hookY);
+      c.stroke();
     }
   }
 

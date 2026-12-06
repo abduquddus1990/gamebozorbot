@@ -1,5 +1,6 @@
 """Telegram bot: o'yinlar markazini ochish, har bir o'yinga tugma, kunlik top."""
 
+import asyncio
 import html
 from datetime import datetime
 
@@ -9,6 +10,7 @@ from aiogram.enums import ParseMode
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import (
     BotCommand,
+    ChatMemberUpdated,
     InlineKeyboardButton,
     InlineKeyboardMarkup,
     MenuButtonWebApp,
@@ -20,6 +22,7 @@ from .api import TASHKENT, tashkent_day
 from .config import Config
 from .db import DB
 from .games import GAMES
+from .report import format_report, report_loop, send_alert, set_alert_chat
 
 
 def hub_kb(url: str) -> InlineKeyboardMarkup:
@@ -95,6 +98,44 @@ def build(cfg: Config, db: DB) -> tuple[Bot, Dispatcher]:
             )
         await m.answer("\n\n".join(lines)[:4000])
 
+    @r.message(Command("hisobot"), F.from_user.id.in_(cfg.admin_ids))
+    async def report(m: Message) -> None:
+        y = tashkent_day(-1)
+        await m.answer(format_report(await db.day_report(y)))
+        await m.answer(format_report(await db.day_report(tashkent_day()), "Bugun (hozirgacha)"))
+
+    @r.message(Command("kanal"), F.from_user.id.in_(cfg.admin_ids))
+    async def channel(m: Message) -> None:
+        chat = await db.get_setting("alert_chat")
+        if chat:
+            await m.answer(f"✅ Kuzatuv kanali ulangan (ID {chat}). Xatolar va har kuni 09:00 dagi hisobot o'sha yerga boradi.")
+        else:
+            await m.answer(
+                "Kuzatuv kanali ulanmagan — xabarlar shu chatga keladi.\n\n"
+                "Ulash: Telegram'da yopiq kanal oching → Administratorlar → @"
+                + html.escape((await m.bot.me()).username or "bot")
+                + " ni qo'shing (xabar yozish huquqi bilan)."
+            )
+
+    # Admin botni kanal/guruhga admin qilsa — kuzatuv kanali sifatida ulanadi
+    @r.my_chat_member()
+    async def member(u: ChatMemberUpdated) -> None:
+        if u.chat.type not in ("channel", "group", "supergroup") or not u.from_user or u.from_user.id not in cfg.admin_ids:
+            return
+        status = u.new_chat_member.status
+        current = await db.get_setting("alert_chat")
+        if status in ("administrator", "member") and (u.chat.type != "channel" or status == "administrator"):
+            await set_alert_chat(cfg, db, u.chat.id)
+            await u.bot.send_message(
+                u.chat.id,
+                "✅ <b>Kuzatuv kanali ulandi.</b>\n\nBu yerga keladi:\n• server va Mini App xatolari (har 5 daqiqada tekshiriladi)\n"
+                "• har kuni 09:00 da kechagi kun hisoboti: nechta odam ochdi, o'ynadi, qaysi o'yinlar\n\n"
+                "Istalgan payt hisobot: botga /hisobot",
+            )
+        elif status in ("left", "kicked") and current == str(u.chat.id):
+            await set_alert_chat(cfg, db, None)
+            await send_alert(u.bot, cfg, db, "ℹ️ Bot kuzatuv kanalidan chiqarildi — xabarlar endi shu chatga keladi.")
+
     dp.include_router(r)
 
     async def on_startup() -> None:
@@ -105,6 +146,8 @@ def build(cfg: Config, db: DB) -> tuple[Bot, Dispatcher]:
             ]
         )
         await bot.set_chat_menu_button(menu_button=MenuButtonWebApp(text="🎮 O'yinlar", web_app=WebAppInfo(url=cfg.webapp_url)))
+        # fon vazifasi bot obyekti bilan birga yashaydi
+        dp["report_task"] = asyncio.create_task(report_loop(bot, cfg, db))
 
     dp.startup.register(on_startup)
     return bot, dp

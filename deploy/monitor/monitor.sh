@@ -20,14 +20,22 @@ TOKEN="$(env_get BOT_TOKEN)"
 ADMINS="$(env_get ADMIN_IDS | tr ',' ' ')"
 HOST="${MONITOR_TAG:-}$(hostname)"
 
+# Kuzatuv kanali: bot uni admin qilinganda shu faylga yozadi (server/data/alert_chat). Bo'lmasa — adminlarga shaxsan.
+ALERT_FILE="${ALERT_FILE:-$ROOT/server/data/alert_chat}"
+
+send_to() {
+  local id="$1" text="$2" res
+  res="$(curl -s -m 15 "https://api.telegram.org/bot$TOKEN/sendMessage" \
+    --data-urlencode "chat_id=$id" --data-urlencode "text=$text" -d parse_mode=HTML -d disable_web_page_preview=true)"
+  # Yuborilmasa — logga (journalctl -u server-monitor); masalan admin botni /start qilmagan bo'lsa
+  case "$res" in *'"ok":true'*) echo "xabar yuborildi: $id"; return 0 ;; *) echo "XABAR YUBORILMADI ($id): $res" >&2; return 1 ;; esac
+}
+
 send() {
-  local text="$1"
-  for id in $ADMINS; do
-    res="$(curl -s -m 15 "https://api.telegram.org/bot$TOKEN/sendMessage" \
-      --data-urlencode "chat_id=$id" --data-urlencode "text=$text" -d parse_mode=HTML -d disable_web_page_preview=true)"
-    # Yuborilmasa — logga (journalctl -u server-monitor); masalan admin botni /start qilmagan bo'lsa
-    case "$res" in *'"ok":true'*) echo "xabar yuborildi: $id" ;; *) echo "XABAR YUBORILMADI ($id): $res" >&2 ;; esac
-  done
+  local text="$1" chan id
+  chan="$(tr -d ' \r\n' < "$ALERT_FILE" 2>/dev/null)"
+  if [ -n "$chan" ] && send_to "$chan" "$text"; then return; fi
+  for id in $ADMINS; do send_to "$id" "$text"; done
 }
 esc() { sed -e 's/&/\&amp;/g' -e 's/</\&lt;/g' -e 's/>/\&gt;/g'; }
 

@@ -51,7 +51,40 @@ CREATE TABLE IF NOT EXISTS client_errors (
     url TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS ix_client_errors_ts ON client_errors(ts);
+-- Kunlik statistika: kim qaysi kuni ilovani ochdi (Toshkent sanasi) va qaysi o'yinni necha marta o'ynadi
+CREATE TABLE IF NOT EXISTS activity (
+    day TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    hits INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (day, user_id)
+);
+CREATE TABLE IF NOT EXISTS game_plays (
+    day TEXT NOT NULL,
+    game TEXT NOT NULL,
+    user_id INTEGER NOT NULL,
+    plays INTEGER NOT NULL DEFAULT 1,
+    PRIMARY KEY (day, game, user_id)
+);
+CREATE TABLE IF NOT EXISTS settings (
+    key TEXT PRIMARY KEY,
+    value TEXT NOT NULL
+);
 """
+
+TZ_SHIFT = 5 * 3600  # Toshkent = UTC+5
+
+
+def day_of(ts: float) -> str:
+    """Unix vaqtdan Toshkent sanasi (YYYY-MM-DD)."""
+    return time.strftime("%Y-%m-%d", time.gmtime(ts + TZ_SHIFT))
+
+
+def day_bounds(day: str) -> tuple[int, int]:
+    """Toshkent kunining boshlanishi va tugashi (unix)."""
+    import calendar
+
+    start = calendar.timegm(time.strptime(day, "%Y-%m-%d")) - TZ_SHIFT
+    return start, start + 86400
 
 # "Yaxshiroq natija": ko'proq ball, teng bo'lsa — tezroq vaqt
 _BEST_UPSERT = """
@@ -93,7 +126,56 @@ class DB:
                username=excluded.username, seen_at=excluded.seen_at""",
             (int(user["id"]), (user.get("first_name") or "")[:64], (user.get("username") or "")[:64], now, now),
         )
+        await self.c.execute(
+            "INSERT INTO activity(day, user_id) VALUES(?,?) ON CONFLICT(day, user_id) DO UPDATE SET hits = hits + 1",
+            (day_of(now), int(user["id"])),
+        )
         await self.c.commit()
+
+    async def record_play(self, game: str, uid: int) -> None:
+        await self.c.execute(
+            "INSERT INTO game_plays(day, game, user_id) VALUES(?,?,?) ON CONFLICT(day, game, user_id) DO UPDATE SET plays = plays + 1",
+            (day_of(time.time()), game, uid),
+        )
+        await self.c.commit()
+
+    async def get_setting(self, key: str) -> str | None:
+        r = await (await self.c.execute("SELECT value FROM settings WHERE key = ?", (key,))).fetchone()
+        return r[0] if r else None
+
+    async def set_setting(self, key: str, value: str | None) -> None:
+        if value is None:
+            await self.c.execute("DELETE FROM settings WHERE key = ?", (key,))
+        else:
+            await self.c.execute("INSERT INTO settings(key, value) VALUES(?,?) ON CONFLICT(key) DO UPDATE SET value = excluded.value", (key, value))
+        await self.c.commit()
+
+    async def day_report(self, day: str) -> dict:
+        """Bir kunlik hisobot: faol, yangi, jami, o'yinlar bo'yicha, xatolar, oxirgi 7 kun."""
+        start, end = day_bounds(day)
+
+        async def one(sql: str, *a) -> int:
+            r = await (await self.c.execute(sql, a)).fetchone()
+            return int(r[0] or 0)
+
+        games = await self.c.execute_fetchall(
+            "SELECT game, COUNT(*) AS players, SUM(plays) AS plays FROM game_plays WHERE day = ? GROUP BY game ORDER BY players DESC, plays DESC",
+            (day,),
+        )
+        week = []
+        for k in range(6, -1, -1):
+            d = day_of(start - k * 86400 + 3600)
+            week.append((d, await one("SELECT COUNT(*) FROM activity WHERE day = ?", d)))
+        return {
+            "day": day,
+            "active": await one("SELECT COUNT(*) FROM activity WHERE day = ?", day),
+            "new": await one("SELECT COUNT(*) FROM users WHERE created_at >= ? AND created_at < ?", start, end),
+            "total": await one("SELECT COUNT(*) FROM users WHERE created_at < ?", end),
+            "players": await one("SELECT COUNT(DISTINCT user_id) FROM game_plays WHERE day = ?", day),
+            "games": [dict(r) for r in games],
+            "errors": await one("SELECT COUNT(*) FROM client_errors WHERE ts >= ? AND ts < ?", start, end),
+            "week": week,
+        }
 
     # ------------------------------------------------------------------ natijalar
 

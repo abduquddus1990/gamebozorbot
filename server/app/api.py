@@ -92,6 +92,7 @@ async def post_score(request: web.Request) -> web.Response:
     rules = get_rules(body.get("game"))
     s = validate_score(rules, body)
     db = request.app[DB_KEY]
+    await db.record_play(rules.id, uid)
 
     if s["daily"]:
         if s["daily"] not in (tashkent_day(0), tashkent_day(-1)):

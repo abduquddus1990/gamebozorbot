@@ -29,7 +29,7 @@ async def main() -> None:
 
             bot, dp = build(config, db)
             log.info("Bot ishga tushdi")
-            await dp.start_polling(bot, handle_signals=False)
+            await dp.start_polling(bot, handle_signals=False, allowed_updates=dp.resolve_used_update_types())
         else:
             log.warning("BOT_TOKEN yoki WEBAPP_URL yo'q — faqat API ishlayapti (lokal sinov rejimi)")
             await asyncio.Event().wait()

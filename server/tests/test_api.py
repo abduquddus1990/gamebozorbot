@@ -159,6 +159,12 @@ async def test_api() -> None:
         r = await client.post("/api/log", data="emas json")
         assert r.status in (400, 429)
 
+        # Kunlik hisobot: ilovani ochganlar va o'yinlar bo'yicha
+        rep = await db.day_report(day)
+        games = {g["game"]: g for g in rep["games"]}
+        assert rep["active"] >= 2 and rep["new"] >= 2 and games["minora"]["plays"] == 1, rep
+        assert len(rep["week"]) == 7 and rep["week"][-1] == (day, rep["active"]), rep["week"]
+
         r = await client.get("/api/me", headers=hdr(1, "Ali"))
         me = await r.json()
         assert me["games"]["ball"]["stars"] == 3 and me["games"]["ball"]["plays"] == 1, me
