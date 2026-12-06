@@ -7,6 +7,7 @@ import { penaltySummary } from './penalty/meta';
 import { davlatSummary } from './davlat/meta';
 import { bilyardSummary } from './bilyard/meta';
 import { kamonchiSummary } from './kamonchi/meta';
+import { nardSummary } from './nard/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -30,6 +31,15 @@ export const GAMES: GameMeta[] = [
     accent: '#1f9a55',
     load: () => import('./bilyard'),
     summary: bilyardSummary,
+  },
+  {
+    id: 'nard',
+    title: 'Nard 3D',
+    tagline: 'Uzun nard — bot yoki do‘st bilan online',
+    icon: '🎲',
+    accent: '#b5651d',
+    load: () => import('./nard'),
+    summary: nardSummary,
   },
   {
     id: 'kamonchi',

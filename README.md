@@ -289,3 +289,11 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 - Boshqaruv: bosib turish — kamon tortiladi (0,65 s), barmoqni yurgizish — nishonga olish, qo'yib yuborish — o'q. Uzoq ushlab tursa — qo'l titraydi.
 - Darajalar: 18 → 90 m, shamol kuchayadi, 4-darajadan harakatlanuvchi nishon, qovun/havo shari bonuslari (+15). 1–3-darajalarda o'q tushadigan nuqta ko'rsatiladi.
 - Duel (online): har biri 5 tadan o'q, shamol ikkalasi uchun bir xil; teng bo'lsa — yana bittadan (ko'pi bilan 3 marta).
+
+## 16. Nard 3D (uzun nard)
+
+- Fayllar: `client/src/games/nard/` — `logic.ts` (qoidalar, yurishlar generatori, bot), `render.ts` (Three.js taxta, donalar, zarlar), `index.ts`.
+- Qoidalar: ikkalasi bir yo'nalishda; raqib donasi bor nuqtaga tushib bo'lmaydi; boshdan bir yurishda 1 dona (birinchi yurishda 6-6, 4-4, 3-3 — 2 ta);
+  raqibning oldida donasi bo'lmagan 6 talik to'siq taqiqlangan; ikkala zar ishlatilishi shart (bittasi bo'lsa — kattasi); uyga yig'ilgach chiqarish; mars.
+- Interfeys yurishlarni bittadan qiladi (`nextMoves`) — har qadam to'liq yurish maksimal bo'lib qolishini tekshiradi; "↶" — yurishni qaytarish, "✓ Tayyor" — tasdiqlash.
+- Bot: `BOTS` — pozitsiya bahosi (pip farqi, to'siqlar, boshda qolgan donalar) + tasodif. Online: zar va yurishlar raqib telefonida qayta ko'rsatiladi.

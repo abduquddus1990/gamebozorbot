@@ -49,6 +49,18 @@ GAMES: dict[str, GameRules] = {
         min_time_ms=10_000,
         has_daily=False,
     ),
+    # Nard: faqat botni yutganda (level 1..3 = bot darajasi). Ochko <= 500 + 200.
+    "nard": GameRules(
+        id="nard",
+        title="Nard 3D",
+        icon="🎲",
+        max_level=3,
+        max_score=700,
+        score_per_sec=50,
+        score_base=700,
+        min_time_ms=20_000,
+        has_daily=False,
+    ),
     # Kamonchi: 15 daraja (5 o'q) + kunlik (10 o'q). Bir o'q <= 15 ochko (bonus), har o'qqa >= ~2 s.
     "kamonchi": GameRules(
         id="kamonchi",
