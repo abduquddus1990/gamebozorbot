@@ -49,6 +49,17 @@ GAMES: dict[str, GameRules] = {
         min_time_ms=10_000,
         has_daily=False,
     ),
+    # Kamonchi: 15 daraja (5 o'q) + kunlik (10 o'q). Bir o'q <= 15 ochko (bonus), har o'qqa >= ~2 s.
+    "kamonchi": GameRules(
+        id="kamonchi",
+        title="Kamonchi 3D",
+        icon="🏹",
+        max_level=15,
+        max_score=160,
+        score_per_sec=10,
+        score_base=40,
+        min_time_ms=5_000,
+    ),
     "ball": GameRules(
         id="ball",
         title="Ball ×3 Breakout",

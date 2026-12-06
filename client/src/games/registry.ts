@@ -6,6 +6,7 @@ import { minoraSummary } from './minora/meta';
 import { penaltySummary } from './penalty/meta';
 import { davlatSummary } from './davlat/meta';
 import { bilyardSummary } from './bilyard/meta';
+import { kamonchiSummary } from './kamonchi/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -29,6 +30,15 @@ export const GAMES: GameMeta[] = [
     accent: '#1f9a55',
     load: () => import('./bilyard'),
     summary: bilyardSummary,
+  },
+  {
+    id: 'kamonchi',
+    title: 'Kamonchi 3D',
+    tagline: 'Shamolni hisobla — 90 metrdan markazga ur',
+    icon: '🏹',
+    accent: '#c9762e',
+    load: () => import('./kamonchi'),
+    summary: kamonchiSummary,
   },
   {
     id: 'ball',

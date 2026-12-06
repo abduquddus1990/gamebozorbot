@@ -282,3 +282,10 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 - Fizika deterministik: qadamda faqat + − × ÷ √. Online'da zarba yo'nalish vektori bilan yuboriladi va raqib telefonida aynan qayta hisoblanadi.
 - Qoidalar (erkin piramida): istalgan shar istalgan luzaga = 1 ochko, 8 ochko — g'alaba. Jarima (biton tushdi / hech narsaga tegmadi): tushgan sharlar va o'yinchining bitta shari stolga qaytadi, raqib bitonni "uy"ga qo'yadi.
 - Bot: `BOTS` (Oson/O'rta/Usta) — xato burchagi va eng yaxshi zarbani tanlash ehtimoli.
+
+## 15. Kamonchi 3D
+
+- Fayllar: `client/src/games/kamonchi/` — `logic.ts` (ballistika: og'irlik 3,2 m/s², shamol, ochko; 15 daraja), `scene.ts` (Three.js: dala, Samarqand silueti, nishon, bayroq, kamon), `index.ts`.
+- Boshqaruv: bosib turish — kamon tortiladi (0,65 s), barmoqni yurgizish — nishonga olish, qo'yib yuborish — o'q. Uzoq ushlab tursa — qo'l titraydi.
+- Darajalar: 18 → 90 m, shamol kuchayadi, 4-darajadan harakatlanuvchi nishon, qovun/havo shari bonuslari (+15). 1–3-darajalarda o'q tushadigan nuqta ko'rsatiladi.
+- Duel (online): har biri 5 tadan o'q, shamol ikkalasi uchun bir xil; teng bo'lsa — yana bittadan (ko'pi bilan 3 marta).

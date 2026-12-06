@@ -1,0 +1,133 @@
+/* Kamonchi — faqat shu o'yin ochilganda yuklanadi */
+.screen.km-bg {
+  background:
+    radial-gradient(60% 35% at 25% 15%, rgba(255, 245, 210, 0.6), transparent 70%),
+    linear-gradient(180deg, #2f7fe0 0%, #7fc4ff 45%, #ffe7c2 58%, #5cb848 60%, #3f8f34 100%);
+}
+.km-logo { text-align: center; margin-top: 1vh; }
+.km-hero { position: relative; width: 200px; height: 100px; margin: 0 auto; }
+.km-target {
+  position: absolute;
+  right: 18px;
+  top: 10px;
+  width: 80px;
+  height: 80px;
+  border-radius: 50%;
+  background: radial-gradient(circle, #f7c531 0 18%, #e23b2e 18% 36%, #2d8fe0 36% 54%, #1c1c1c 54% 72%, #f4f4f4 72% 100%);
+  box-shadow: 0 6px 16px #0006;
+}
+.km-arrow {
+  position: absolute;
+  left: 0;
+  top: 30px;
+  font-size: 42px;
+  color: #6b3418;
+  text-shadow: 0 2px 4px #0005;
+  animation: km-shot 2s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+@keyframes km-shot {
+  0%, 25% { transform: translate(0, 10px) rotate(-8deg); opacity: 1; }
+  60% { transform: translate(95px, -2px) rotate(6deg); opacity: 1; }
+  100% { transform: translate(95px, -2px) rotate(6deg); opacity: 1; }
+}
+.km-logo h1 {
+  margin: 8px 0 2px;
+  font-size: 44px;
+  font-weight: 900;
+  letter-spacing: 3px;
+  color: #fff;
+  text-shadow: 0 3px 0 #6b3418, 0 6px 18px #000a;
+}
+.km-tile small { font-size: 10px; opacity: 0.8; }
+.km-hud { pointer-events: none; }
+.km-hud button { pointer-events: auto; }
+.km-wind { font-size: 14px; color: #fff; text-shadow: 0 1px 4px #000c; }
+.km-arrows {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  align-items: center;
+  margin-top: 4px;
+}
+.km-arrows div { display: flex; gap: 4px; align-items: center; font-size: 12px; }
+.km-arrows b { font-size: 11px; margin-right: 4px; color: #fff; text-shadow: 0 1px 3px #000; }
+.km-arrows i {
+  font-style: normal;
+  min-width: 24px;
+  height: 22px;
+  border-radius: 11px;
+  background: rgba(0, 0, 0, 0.45);
+  color: #fff;
+  font-weight: 800;
+  font-size: 12px;
+  line-height: 22px;
+  text-align: center;
+}
+.km-arrows i.used { background: rgba(247, 197, 49, 0.9); color: #2a1a00; }
+.km-msg {
+  position: absolute;
+  left: 50%;
+  top: 92px;
+  transform: translateX(-50%);
+  background: rgba(10, 20, 40, 0.8);
+  border-radius: 14px;
+  padding: 7px 14px;
+  font-weight: 800;
+  white-space: nowrap;
+  opacity: 0;
+  transition: 0.2s;
+}
+.km-msg.on { opacity: 1; }
+.km-cross {
+  position: absolute;
+  left: 50%;
+  top: calc(50% + 29px);
+  width: 64px;
+  height: 64px;
+  transform: translate(-50%, -50%);
+  opacity: 0;
+  transition: opacity 0.2s;
+  pointer-events: none;
+}
+.km-cross.on { opacity: 1; }
+.km-cross svg { width: 100%; height: 100%; }
+.km-cross path { stroke: #fff; stroke-width: 3; filter: drop-shadow(0 0 2px #000); }
+.km-cross circle { fill: #ff3b30; }
+.km-cross circle.bg { fill: none; stroke: rgba(255, 255, 255, 0.35); stroke-width: 4; }
+.km-cross circle.pw { fill: none; stroke: #ffd23f; stroke-width: 5; stroke-dasharray: 251; stroke-dashoffset: 251; transform: rotate(-90deg); transform-origin: 50% 50%; }
+.km-cross.full circle.pw { stroke: #3ddc6a; }
+.km-pop {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 32%;
+  text-align: center;
+  font-size: 40px;
+  font-weight: 900;
+  -webkit-text-stroke: 1.5px rgba(0, 0, 0, 0.6);
+  text-shadow: 0 4px 14px #000a;
+  opacity: 0;
+  pointer-events: none;
+}
+.km-pop.on { animation: km-pop 1.4s ease-out forwards; }
+@keyframes km-pop {
+  0% { opacity: 0; transform: scale(0.4); }
+  12% { opacity: 1; transform: scale(1.15); }
+  22% { transform: scale(1); }
+  80% { opacity: 1; }
+  100% { opacity: 0; transform: translateY(-20px); }
+}
+.km-hint {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 6%;
+  text-align: center;
+  font-weight: 800;
+  color: #fff;
+  text-shadow: 0 2px 8px #000c;
+  pointer-events: none;
+  animation: mnp 1.4s ease-in-out infinite;
+}
+.km-hint.off { display: none; }
+.km-final b { font-size: 42px; font-weight: 900; }

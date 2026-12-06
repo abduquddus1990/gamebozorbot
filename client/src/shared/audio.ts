@@ -175,6 +175,21 @@ export const sfx = {
     tone(900, 0.04, 'triangle', 0.12 + power * 0.25);
     noise(0.04, 0.1 + power * 0.2, 2500, 0, 1.2, 0.002);
   },
+  /** Kamonchi: tetiva "jiringlashi" + o'q vizillashi. */
+  twang(power: number): void {
+    tone(140 + power * 60, 0.18, 'triangle', 0.3, 0, 0.7);
+    noise(0.5, 0.12 + power * 0.1, 1800, 0.03, 0.6, 0.05);
+  },
+  /** O'q nishonga sanchildi. */
+  thunk(): void {
+    tone(110, 0.12, 'sine', 0.45, 0, 0.6);
+    noise(0.06, 0.25, 900, 0, 1, 0.003);
+  },
+  /** Havo shari yorildi / qovun yorildi. */
+  pop(): void {
+    noise(0.12, 0.45, 2500, 0, 0.5, 0.002);
+    tone(600, 0.08, 'square', 0.12, 0, 0.5);
+  },
   lose(): void {
     [392, 330, 262].forEach((f, i) => tone(f, 0.25, 'triangle', 0.25, i * 0.15));
   },
