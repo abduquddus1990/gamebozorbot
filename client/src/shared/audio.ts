@@ -27,7 +27,7 @@ export function suspendAudio(): void {
   if (ctx && ctx.state === 'running') void ctx.suspend();
 }
 
-function tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slide = 0): void {
+export function tone(freq: number, dur: number, type: OscillatorType, vol: number, when = 0, slide = 0): void {
   if (!ctx || !master || muted) return;
   const t = ctx.currentTime + when;
   const o = ctx.createOscillator();

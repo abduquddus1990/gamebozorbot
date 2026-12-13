@@ -5,7 +5,8 @@
     "dev": "vite --host",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:qizil": "esbuild scripts/qizil-sim.ts --bundle --platform=node --outfile=node_modules/.cache/qizil-sim.js --log-level=warning && node node_modules/.cache/qizil-sim.js"
   },
   "dependencies": {
     "pixi.js": "^8.23.0",

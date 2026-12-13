@@ -82,6 +82,18 @@ GAMES: dict[str, GameRules] = {
         score_base=20_000,
         win_min_cleared=0.95,
     ),
+    # Qizil To'p: ball ~ halqalar + bonuslar, bitta daraja odatda < 10 000.
+    # max_level oldindan 50 — yangi darajalar qo'shilganda serverni o'zgartirish shart emas.
+    "qizil": GameRules(
+        id="qizil",
+        title="Qizil To'p",
+        icon="🔴",
+        max_level=50,
+        max_score=60_000,
+        score_per_sec=1500,
+        score_base=8_000,
+        has_daily=False,
+    ),
     # Samarqand Xazinasi (match-3): 30 daraja + kunlik. Botda o'lchangan: bir yurishda <=~6000,
     # bir darajada <=~14000 ochko (kaskadlar bilan). Chegaralar shundan bemalol yuqori.
     "xazina": GameRules(

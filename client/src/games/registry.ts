@@ -8,6 +8,7 @@ import { davlatSummary } from './davlat/meta';
 import { bilyardSummary } from './bilyard/meta';
 import { kamonchiSummary } from './kamonchi/meta';
 import { nardSummary } from './nard/meta';
+import { qizilSummary } from './qizil-top/meta';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -58,6 +59,15 @@ export const GAMES: GameMeta[] = [
     accent: '#f26b5b',
     load: () => import('./ball'),
     summary: ballSummary,
+  },
+  {
+    id: 'qizil',
+    title: "Qizil To'p",
+    tagline: 'Retro sarguzasht: halqalar, tikanlar, suv',
+    icon: '🔴',
+    accent: '#e3241d',
+    load: () => import('./qizil-top'),
+    summary: qizilSummary,
   },
   {
     id: 'xazina',

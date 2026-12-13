@@ -297,3 +297,16 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
   raqibning oldida donasi bo'lmagan 6 talik to'siq taqiqlangan; ikkala zar ishlatilishi shart (bittasi bo'lsa — kattasi); uyga yig'ilgach chiqarish; mars.
 - Interfeys yurishlarni bittadan qiladi (`nextMoves`) — har qadam to'liq yurish maksimal bo'lib qolishini tekshiradi; "↶" — yurishni qaytarish, "✓ Tayyor" — tasdiqlash.
 - Bot: `BOTS` — pozitsiya bahosi (pip farqi, to'siqlar, boshda qolgan donalar) + tasodif. Online: zar va yurishlar raqib telefonida qayta ko'rsatiladi.
+
+## 17. Qizil To'p — darajalar
+
+- Boshqaruv: telefon klaviaturasi — **4** ◀, **6** ▶, **2/5** sakrash, **1/3** sakrab chapga/o'ngga. Kompyuterda: strelkalar + bo'shliq.
+- Darajalar `tools/qizil_levels.py` da koordinatalar bilan chiziladi:
+  ```bash
+  python tools/qizil_levels.py client/src/games/qizil-top/levels.ts
+  cd client && npm run test:qizil     # avtomatik o'yinchi har bir darajani o'tib ko'radi
+  ```
+  Belgilar: `#` g'isht, `/` `\` qiyalik, `7` `F` shift-qiyalik, `~` suv, `^` `v` tikan, `S` start, `O` halqa,
+  `C` bayroqcha (checkpoint), `L` jon, `E` darvoza, `H`/`V` dushman.
+- Yangi daraja qo'shsang: `client/src/games/qizil-top/count.ts` dagi `LEVEL_COUNT` ni ham oshir.
+- To'g'ridan-to'g'ri havola: `https://t.me/<bot>/app?startapp=qizil` (yoki `qizil_2` — 2-daraja, agar ochilgan bo'lsa).

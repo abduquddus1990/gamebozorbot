@@ -90,6 +90,18 @@ async def test_api() -> None:
         data = await r.json()
         assert data["top"][0]["name"] == "Ali" and data["me"] is None
 
+        # Qizil To'p: oddiy natija o'tadi, kunlik yo'q, juda katta ball rad etiladi
+        await asyncio.sleep(2.05)
+        q = {"game": "qizil", "level": 1, "score": 4800, "timeMs": 25000, "stars": 3, "cleared": 1}
+        r = await client.post("/api/score", json=q, headers=hdr(1, "Ali"))
+        assert r.status == 200, await r.text()
+        r = await client.post("/api/score", json={**q, "level": 0, "daily": day}, headers=hdr(5, "X"))
+        assert r.status == 400
+        r = await client.post("/api/score", json={**q, "score": 59_000, "timeMs": 5000}, headers=hdr(6, "Y"))
+        assert r.status == 400
+        r = await client.get("/api/leaderboard?game=qizil&level=1", headers=hdr(1, "Ali"))
+        assert (await r.json())["top"][0]["score"] == 4800
+
         # Blok Puzzle: cheksiz (level=1) va kunlik
         await asyncio.sleep(2.05)
         blk = {"game": "blocks", "level": 1, "score": 1500, "timeMs": 120_000, "stars": 0, "cleared": 0}
