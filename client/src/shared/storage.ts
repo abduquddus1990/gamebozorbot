@@ -55,6 +55,8 @@ export class Store<T extends object> {
 /** Umumiy sozlamalar (hamma o'yinga): tovush, grafika sifati. */
 export interface Settings {
   muted: boolean;
+  /** Shaxmat: botga qarshi qaysi rang bilan o'ynash (0 oq, 1 qora). */
+  chessColor?: 0 | 1;
 }
 
 export const settings = new Store<Settings>(

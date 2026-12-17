@@ -105,6 +105,16 @@ export class Room<S> {
     return false;
   }
 
+  /** Taslim bo'lish — navbat kimda bo'lishidan qat'i nazar. Server holatga `resign: <o'rindiq>` yozadi. */
+  async resign(): Promise<boolean> {
+    const r = await call<RoomData<S>>('/api/room/resign', { method: 'POST', body: JSON.stringify({ id: this.data.id }) });
+    if (r.data) {
+      this.data = r.data;
+      return true;
+    }
+    return false;
+  }
+
   close(): void {
     this.alive = false;
     this.ctrl?.abort();

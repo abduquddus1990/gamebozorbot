@@ -37,6 +37,19 @@ GAMES: dict[str, GameRules] = {
         score_per_sec=250,
         score_base=1_000,
     ),
+    # Shaxmat: faqat botni yutganda (level 1..5 = bot darajasi). Ochko <= 200 + 4*150 + 300 = 1100.
+    "shaxmat": GameRules(
+        id="shaxmat",
+        title="Shaxmat",
+        icon="♟",
+        max_level=5,
+        max_score=1_200,
+        score_per_sec=100,
+        score_base=1_200,
+        min_time_ms=15_000,
+        max_time_ms=6 * 3_600_000,
+        has_daily=False,
+    ),
     # Bilyard: faqat botni yutganda natija (level 1..3 = bot darajasi). Ochko <= 100*8 + 300.
     "bilyard": GameRules(
         id="bilyard",
@@ -75,19 +88,19 @@ GAMES: dict[str, GameRules] = {
     "ball": GameRules(
         id="ball",
         title="Ball ×3 Breakout",
-        icon="⚪️",
+        icon="🧱",
         max_level=30,
         max_score=300_000,
         score_per_sec=4000,
         score_base=20_000,
         win_min_cleared=0.95,
     ),
-    # Qizil To'p: ball ~ halqalar + bonuslar, bitta daraja odatda < 10 000.
+    # Qizil To'p: 24 daraja; ball ~ halqalar + bonuslar, eng uzun darajada ham < 25 000.
     # max_level oldindan 50 — yangi darajalar qo'shilganda serverni o'zgartirish shart emas.
     "qizil": GameRules(
         id="qizil",
         title="Qizil To'p",
-        icon="🔴",
+        icon="🕹",
         max_level=50,
         max_score=60_000,
         score_per_sec=1500,
@@ -125,18 +138,6 @@ GAMES: dict[str, GameRules] = {
         max_score=50_000,
         score_per_sec=150,
         score_base=2_000,
-    ),
-    # Blok Puzzle: darajalar yo'q — cheksiz rejim level=1 (umumiy rekordlar), kunlik = 0.
-    # Sinovda bir yurishda ~300 gacha, o'rtacha ~10-20 ochko/yurish; 100/soniya bilan katta zaxira bor.
-    "blocks": GameRules(
-        id="blocks",
-        title="Blok Puzzle",
-        icon="🧩",
-        max_level=1,
-        max_score=2_000_000,
-        score_per_sec=100,
-        score_base=3_000,
-        max_time_ms=6 * 3_600_000,
     ),
 }
 

@@ -15,7 +15,13 @@ export const enum Tile {
   Water = 6, //        "~"
   SpikeUp = 7, //      "^"
   SpikeDown = 8, //    "v"
+  Ice = 9, //          "I"  — sirpanchiq muz (qattiq)
+  Spring = 10, //      "J"  — batut: ustiga tushgan to'pni baland otadi
+  Lava = 11, //        "="  — lava: tegsa yonadi
 }
+
+/** Olamlar: rang, fon va effektlar shu bo'yicha tanlanadi. */
+export type Theme = 'city' | 'cave' | 'sea' | 'garden' | 'ice' | 'volcano';
 
 export interface Input {
   left: boolean;
@@ -49,6 +55,7 @@ export interface Enemy {
 export type GameEvent =
   | 'jump'
   | 'bounce'
+  | 'spring'
   | 'ring'
   | 'check'
   | 'life'
@@ -72,6 +79,9 @@ const SWIM_V = 120;
 const BOUNCE_MIN = 75; // shundan tez urilsa — sakrab qaytadi
 const RESTITUTION = 0.32;
 const DEAD_TIME = 0.9;
+const SPRING_V = 335; // batut: ~6,5 plitka balandlik
+const ICE_FRICTION = 45;
+const ICE_ACC = 300;
 export const BALL_R = 6;
 export const MAX_LIVES = 5;
 
@@ -81,13 +91,16 @@ export const SCORE_LIFE = 200;
 export const SCORE_FINISH = 1000;
 
 // Plitka shakllari (plitka ichidagi koordinatalarda, soat strelkasi bo'yicha)
+const SQUARE: [number, number][] = [
+  [0, 0],
+  [T, 0],
+  [T, T],
+  [0, T],
+];
 const SHAPES: Record<number, [number, number][]> = {
-  [Tile.Brick]: [
-    [0, 0],
-    [T, 0],
-    [T, T],
-    [0, T],
-  ],
+  [Tile.Brick]: SQUARE,
+  [Tile.Ice]: SQUARE,
+  [Tile.Spring]: SQUARE,
   [Tile.SlopeUpRight]: [
     [T, 0],
     [T, T],
@@ -116,6 +129,9 @@ const CHAR_TILE: Record<string, Tile> = {
   '\\': Tile.SlopeUpLeft,
   '7': Tile.CeilRight,
   F: Tile.CeilLeft,
+  I: Tile.Ice,
+  J: Tile.Spring,
+  '=': Tile.Lava,
   '~': Tile.Water,
   '^': Tile.SpikeUp,
   v: Tile.SpikeDown,
@@ -125,6 +141,10 @@ export interface LevelData {
   name: string;
   par: number; // maqsad vaqt (soniya) — vaqt bonusi uchun
   map: string[];
+  theme?: Theme;
+  /** Dushman tezligi (piksel/soniya) va yo'li (plitka, har tomonga). */
+  enemySpeed?: number;
+  enemyRange?: number;
 }
 
 export class World {
@@ -146,6 +166,8 @@ export class World {
   deadT = 0;
   exitOpen = false;
   private swimCd = 0;
+  /** Yerdan uzilganiga necha soniya ("coyote time": chetdan tushib ketayotganda ham sakrash mumkin). */
+  private airT = 0;
 
   constructor(readonly level: LevelData) {
     const rows = level.map;
@@ -181,11 +203,12 @@ export class World {
     };
     let a = 0;
     let b = 0;
-    for (let k = 1; k <= 3; k++) {
+    const range = this.level.enemyRange ?? 3;
+    for (let k = 1; k <= range; k++) {
       if (!free(horizontal ? tx - k : tx, horizontal ? ty : ty - k)) break;
       a = k;
     }
-    for (let k = 1; k <= 3; k++) {
+    for (let k = 1; k <= range; k++) {
       if (!free(horizontal ? tx + k : tx, horizontal ? ty : ty + k)) break;
       b = k;
     }
@@ -200,7 +223,7 @@ export class World {
       by: horizontal ? cy : cy + b * T,
       t: a / Math.max(1, a + b),
       dir: 1,
-      speed: 34,
+      speed: this.level.enemySpeed ?? 34,
     };
   }
 
@@ -231,6 +254,7 @@ export class World {
     b.y = this.respawn.y;
     b.vx = b.vy = 0;
     b.grounded = false;
+    this.airT = 1;
   }
 
   // ================================================================ qadam
@@ -259,12 +283,13 @@ export class World {
     const r = BALL_R;
     b.inWater = this.tileAt(Math.floor(b.x / T), Math.floor(b.y / T)) === Tile.Water;
 
-    // --- gorizontal harakat
+    // --- gorizontal harakat (muz ustida sekin tezlashadi va deyarli to'xtamaydi)
+    const onIce = b.grounded && this.tileAt(Math.floor(b.x / T), Math.floor((b.y + r + 2) / T)) === Tile.Ice;
     const dir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
     if (dir) {
-      b.vx += dir * (b.grounded ? MOVE_ACC : AIR_ACC) * dt;
+      b.vx += dir * (onIce ? ICE_ACC : b.grounded ? MOVE_ACC : AIR_ACC) * dt;
     } else if (b.grounded) {
-      const f = FRICTION * dt;
+      const f = (onIce ? ICE_FRICTION : FRICTION) * dt;
       b.vx = Math.abs(b.vx) <= f ? 0 : b.vx - Math.sign(b.vx) * f;
     }
     b.vx = Math.max(-MAX_VX, Math.min(MAX_VX, b.vx));
@@ -283,9 +308,11 @@ export class World {
     // Suv yuzasida qalqib turgan to'p ham sakray oladi (suvdan chiqish uchun)
     const onSurface =
       !b.inWater && this.tileAt(Math.floor(b.x / T), Math.floor((b.y + BALL_R + 3) / T)) === Tile.Water;
-    if (input.jump && (b.grounded || onSurface) && !b.inWater) {
+    const canJump = b.grounded || (this.airT < 0.12 && b.vy > -60);
+    if (input.jump && (canJump || onSurface) && !b.inWater) {
       b.vy = onSurface && !b.grounded ? -JUMP_V * 0.92 : -JUMP_V;
       b.grounded = false;
+      this.airT = 1;
       ev.push('jump');
     } else if (input.jump && b.inWater && this.swimCd <= 0) {
       b.vy = -SWIM_V;
@@ -300,6 +327,8 @@ export class World {
     for (let iter = 0; iter < 3; iter++) {
       if (!this.collide(ev)) break;
     }
+    if (b.grounded) this.airT = 0;
+    else this.airT += dt;
     b.spin += (b.vx * dt) / r;
 
     // --- xavflar va ob'ektlar
@@ -307,7 +336,7 @@ export class World {
     if (this.hitSpike() || this.hitEnemy()) return this.die(ev);
 
     for (const ring of this.rings) {
-      if (!ring.taken && Math.abs(b.x - ring.x) < 7 && Math.abs(b.y - ring.y) < 10) {
+      if (!ring.taken && Math.abs(b.x - ring.x) < 8 && Math.abs(b.y - ring.y) < 12) {
         ring.taken = true;
         this.score += SCORE_RING;
         ev.push('ring');
@@ -350,7 +379,8 @@ export class World {
     const y1 = Math.floor((b.y + r) / T);
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
-        const shape = SHAPES[this.tileAt(tx, ty)];
+        const tile = this.tileAt(tx, ty);
+        const shape = SHAPES[tile];
         if (!shape) continue;
         const ox = tx * T;
         const oy = ty * T;
@@ -367,7 +397,12 @@ export class World {
           b.vx -= k * vn * nx;
           b.vy -= k * vn * ny;
         }
-        if (ny < -0.55) b.grounded = true;
+        if (ny < -0.55) {
+          if (tile === Tile.Spring) {
+            b.vy = -SPRING_V;
+            ev.push('spring');
+          } else b.grounded = true;
+        }
       }
     }
     return hit;
@@ -383,6 +418,11 @@ export class World {
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         const t = this.tileAt(tx, ty);
+        if (t === Tile.Lava) {
+          // lava sirti plitkaning yuqori qismidan biroz pastda
+          if (b.y + r > ty * T + 4 && b.x + r > tx * T + 1 && b.x - r < tx * T + T - 1) return true;
+          continue;
+        }
         if (t !== Tile.SpikeUp && t !== Tile.SpikeDown) continue;
         // Tikanning xavfli qismi — plitkaning yarmi
         const bx0 = tx * T + 2;

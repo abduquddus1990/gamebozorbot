@@ -1,6 +1,5 @@
 import type { GameMeta } from './types';
 import { ballSummary } from './ball/meta';
-import { blocksSummary } from './blocks/meta';
 import { xazinaSummary } from './xazina/meta';
 import { minoraSummary } from './minora/meta';
 import { penaltySummary } from './penalty/meta';
@@ -9,6 +8,8 @@ import { bilyardSummary } from './bilyard/meta';
 import { kamonchiSummary } from './kamonchi/meta';
 import { nardSummary } from './nard/meta';
 import { qizilSummary } from './qizil-top/meta';
+import { shaxmatSummary } from './shaxmat/meta';
+import { BALL_LOGO, QIZIL_LOGO, SHAXMAT_LOGO } from './logos';
 
 /**
  * O'yinlar ro'yxati — katalog shu tartibda ko'rsatadi.
@@ -23,6 +24,16 @@ export const GAMES: GameMeta[] = [
     accent: '#7b5cff',
     load: () => import('./davlat'),
     summary: davlatSummary,
+  },
+  {
+    id: 'shaxmat',
+    title: 'Shaxmat',
+    tagline: 'Bot (5 daraja) yoki do‘st bilan online',
+    icon: '♞',
+    logo: SHAXMAT_LOGO,
+    accent: '#d9962b',
+    load: () => import('./shaxmat'),
+    summary: shaxmatSummary,
   },
   {
     id: 'bilyard',
@@ -56,6 +67,7 @@ export const GAMES: GameMeta[] = [
     title: 'Ball ×3 Breakout',
     tagline: "Yuzlab to'p, devorlar va 8 xil bonus",
     icon: '⚪️',
+    logo: BALL_LOGO,
     accent: '#f26b5b',
     load: () => import('./ball'),
     summary: ballSummary,
@@ -63,8 +75,9 @@ export const GAMES: GameMeta[] = [
   {
     id: 'qizil',
     title: "Qizil To'p",
-    tagline: 'Retro sarguzasht: halqalar, tikanlar, suv',
+    tagline: '24 daraja: g‘or, suv osti, muz, vulqon',
     icon: '🔴',
+    logo: QIZIL_LOGO,
     accent: '#e3241d',
     load: () => import('./qizil-top'),
     summary: qizilSummary,
@@ -95,15 +108,6 @@ export const GAMES: GameMeta[] = [
     accent: '#34c26a',
     load: () => import('./penalty'),
     summary: penaltySummary,
-  },
-  {
-    id: 'blocks',
-    title: 'Blok Puzzle',
-    tagline: "8×8 maydon, qatorlarni to'ldir",
-    icon: '🧩',
-    accent: '#16b6d9',
-    load: () => import('./blocks'),
-    summary: blocksSummary,
   },
 ];
 

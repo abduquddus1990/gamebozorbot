@@ -530,12 +530,24 @@ body {
   flex-direction: column;
   gap: 2px;
 }
+.gicon.gsvg {
+  display: block;
+  overflow: hidden;
+  padding: 0;
+  background: none;
+}
+.gicon.gsvg svg {
+  width: 56px;
+  height: 56px;
+  display: block;
+}
 .gtext b {
-  font-size: 17px;
+  font-size: 15px;
+  line-height: 1.2;
 }
 .gtext small {
   color: var(--muted);
-  font-size: 13px;
+  font-size: 12px;
 }
 .gtext em {
   font-style: normal;

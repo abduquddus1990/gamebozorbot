@@ -10,7 +10,8 @@ To'g'ridan-to'g'ri o'yinga olib boradigan havolalar (Reels izohi, Stories "Link"
 | `https://t.me/GamebozorBot/app` | O'yinlar katalogi |
 | `https://t.me/GamebozorBot/app?startapp=ball` | Ball ×3 Breakout |
 | `https://t.me/GamebozorBot/app?startapp=xazina` | Samarqand Xazinasi |
-| `https://t.me/GamebozorBot/app?startapp=blocks` | Blok Puzzle |
+| `https://t.me/GamebozorBot/app?startapp=shaxmat` | Shaxmat |
+| `https://t.me/GamebozorBot/app?startapp=qizil` | Qizil To'p |
 | `https://t.me/GamebozorBot/app?startapp=xazina_daily` | Xazina — bugungi challenge |
 
 ---
@@ -88,16 +89,14 @@ Siz nechanchi darajagacha yetdingiz?
 #buxoro #kalonminorasi #telegramoyin #oyin #uzbekistan
 ```
 
-## 5-post — Blok Puzzle · rasm: `06-blok.png`
+## 5-post — Shaxmat · rasm: (yangi skrinshot kerak)
 
 ```
-Qisqa tanaffus uchun o'yin.
+Shaxmat endi Telegram ichida.
 
-8×8 maydon, har safar 3 ta shakl. Qator yoki ustun to'lsa, o'chadi. Ketma-ket o'chirsangiz, kombo ochkosi oshadi.
+Bot bilan o'ynasangiz, 5 ta darajadan birini tanlaysiz: yangi boshlovchidan ustagacha. Do'stingiz bilan o'ynamoqchi bo'lsangiz, havolani yuborasiz, u bosishi bilan o'yin boshlanadi. Navbat kelganda bot o'zi eslatadi.
 
-O'yin o'zi saqlanadi, keyin to'xtagan joyingizdan davom etasiz.
-
-#blokpuzzle #puzzle #telegramoyin #oyin
+#shaxmat #chess #telegramoyin #oyin
 ```
 
 ## 6-post — kunlik challenge · rasm: `07-ball-galaba.png`

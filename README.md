@@ -2,12 +2,12 @@
 
 **O'ynash: [@GamebozorBot](https://t.me/GamebozorBot)** — botni oching va "🎮 O'yinlar" tugmasini bosing. Hech narsa yuklab olinmaydi.
 
-| Ball ×3 Breakout | Samarqand Xazinasi | Blok Puzzle |
+| Ball ×3 Breakout | Samarqand Xazinasi | Shaxmat |
 |:---:|:---:|:---:|
-| <img src="docs/screens/02-ball.png" width="230" alt="Ball ×3 Breakout"> | <img src="docs/screens/04-xazina-registon.png" width="230" alt="Samarqand Xazinasi"> | <img src="docs/screens/06-blok.png" width="230" alt="Blok Puzzle"> |
-| Bonuslarni ushlab, to'plarni yuzlabga ko'paytiring va g'ishtlarni buzing. 30 daraja. | Registon va Buxoro fonida match-3: toshlar, sandiqlar, zanjirlar. 30 daraja. | 8×8 maydon, 3 ta shakl, qator va ustunlarni to'ldirib o'chiring. |
+| <img src="docs/screens/02-ball.png" width="230" alt="Ball ×3 Breakout"> | <img src="docs/screens/04-xazina-registon.png" width="230" alt="Samarqand Xazinasi"> | ♞ |
+| Bonuslarni ushlab, to'plarni yuzlabga ko'paytiring va g'ishtlarni buzing. 30 daraja. | Registon va Buxoro fonida match-3: toshlar, sandiqlar, zanjirlar. 30 daraja. | Botga qarshi (5 daraja) yoki do'st bilan online. |
 
-Har bir o'yinda kunlik challenge va reyting bor. Natijalar Telegram akkauntingizga bog'lanadi.
+Ko'p o'yinlarda kunlik challenge va reyting bor. Natijalar Telegram akkauntingizga bog'lanadi.
 
 ---
 
@@ -19,7 +19,8 @@ Foydalanuvchi botda **🎮 O'yinlar** tugmasini bosadi → katalog ochiladi → 
 Har bir o'yin alohida JS fayl bo'lib, **faqat tanlanganda** yuklanadi (katalog ~5 KB, darhol ochiladi).
 O'yinlar:
 - **Ball ×3 Breakout** — to'plarni ko'paytirib g'isht buzish (PixiJS/WebGL, ~105 KB).
-- **Blok Puzzle** — 8×8 maydon, 3 ta shakl, qator/ustunni to'ldirib o'chirish (Canvas 2D, ~7 KB).
+- **Shaxmat** — to'liq qoidalar, 5 darajali bot (Web Worker'da), bitta telefonda ikki kishi, do'st bilan online (DOM + SVG).
+- **Qizil To'p** — retro platformer: 24 daraja, 6 olam (shahar, g'or, suv osti, batut bog'i, muz, vulqon) (Canvas 2D).
 - **Minora** — siljuvchi bloklar: shahar → bulutlar → koinot (Canvas 2D).
 - **Penalti** — zarba (surish) + darvozabon (bosish), 4 liga × 3 o'yin (Canvas 2D).
 - **Bu qaysi davlat?** — bayroq, xarita silueti, poytaxt; 102 davlat, 4 hudud (DOM + SVG).
@@ -36,7 +37,8 @@ games-hub/
 │        ├─ types.ts           o'yin "shartnomasi": mount() / destroy() / onHide()
 │        ├─ registry.ts        ← YANGI O'YIN SHU YERGA QO'SHILADI
 │        ├─ ball/              Ball ×3 Breakout (PixiJS/WebGL)
-│        └─ blocks/            Blok Puzzle (Canvas 2D): logic.ts — sof mantiq, index.ts — ekran
+│        ├─ shaxmat/           Shaxmat: logic.ts — qoidalar, ai.ts — bot, ai.worker.ts, index.ts — ekran
+│        └─ logos.ts           katalog uchun SVG logolar (Ball, Qizil To'p, Shaxmat)
 ├─ server/                     bitta bot + bitta API (Python: aiogram 3, aiohttp, SQLite)
 │  ├─ .env.example             ✏️ MAXFIY sozlamalar (token)
 │  ├─ app/games.py             ← har o'yinning natija tekshiruv qoidalari
@@ -185,14 +187,6 @@ Bot tugmalari, `/top <nom>`, reyting va profil yangi o'yinni avtomatik taniydi.
 Telegram Mini App telefonni o'zi bura olmaydi. Shuning uchun: tik holatda ochilsa — tik holat qulflanadi
 (`lockOrientation`); yotiq ochilsa — o'yin pauza va "📱 Telefonni tik holatga buring", burilgach qulflanadi.
 
-### Blok Puzzle
-
-- Rejimlar: cheksiz (serverda `level=1` — umumiy rekordlar) va kunlik (`level=0`, hamma uchun bir xil shakllar).
-- O'yin har yurishdan keyin saqlanadi (`gh_blocks_save_v1`) — Mini App yopilsa ham "Davom etish".
-- Ochko: qo'yilgan katak = 1; k ta chiziq bir yurishda 10·k(k+1)/2; ketma-ket tozalash — kombo ×1,5, ×2 …;
-  maydon butunlay tozalansa +300. Shakllar va og'irliklari: `logic.ts` → `BASE`.
-- Dev rejimida konsolda: `__blocks.game` (maydon, shakllar), `__blocks.app.redraw()`.
-
 ## 5. Redmi / Samsung'da sinash
 
 - Telegram Android → Sozlamalar → pastdagi versiya raqamini uzoq bos (2 marta) → **Enable WebView Debug**.
@@ -301,12 +295,28 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
 ## 17. Qizil To'p — darajalar
 
 - Boshqaruv: telefon klaviaturasi — **4** ◀, **6** ▶, **2/5** sakrash, **1/3** sakrab chapga/o'ngga. Kompyuterda: strelkalar + bo'shliq.
-- Darajalar `tools/qizil_levels.py` da koordinatalar bilan chiziladi:
+  Chetdan tushib ketayotganda ham 0,12 s ichida sakrash mumkin ("coyote time").
+- **24 daraja, 6 olam** (har olamda 4 ta; har olamning o'z foni, plitkasi, effekti va yangi to'sig'i):
+  Shahar (tikan, jarlik, ustunlar) → G'or (past tunnel, shiftda tikan, qorong'i) → Suv osti (hovuzlar, suvdagi dushmanlar) →
+  Batut bog'i (batut, baland devor, keng jarlik) → Muz tog'lari (sirpanchiq muz) → Vulqon (lava, tez dushmanlar).
+  Dushman tezligi va yo'li daraja raqami bilan oshadi (`foe()`), darajalar uzayib boradi (66 → 213 plitka).
+- Darajalar **generator** bilan quriladi — har biri bo'laklardan (`spikes`, `pit`, `pool`, `tunnel`, `springWall`, `ice`, `lava`, `pillars`, `guard`…) retsept:
   ```bash
-  python tools/qizil_levels.py client/src/games/qizil-top/levels.ts
-  cd client && npm run test:qizil     # avtomatik o'yinchi har bir darajani o'tib ko'radi
+  cd client
+  npm run gen:qizil      # levels.ts + count.ts yoziladi; avtomatik o'yinchi har darajani o'tib, par vaqtni o'lchaydi
+  QL=14 npm run gen:qizil   # faqat 14-daraja: xaritasi va botning o'lim joylari
+  npm run test:qizil     # hamma darajani bot o'ta oladimi va par vaqtga sig'adimi
   ```
-  Belgilar: `#` g'isht, `/` `\` qiyalik, `7` `F` shift-qiyalik, `~` suv, `^` `v` tikan, `S` start, `O` halqa,
+  Retseptlar: `client/scripts/qizil-levels.ts` (`RECIPES`), dastlabki 3 qo'lda chizilgan daraja: `scripts/qizil-originals.ts` (1, 5, 9-o'rinlarda).
+  Belgilar: `#` g'isht, `/` `\` qiyalik, `7` `F` shift-qiyalik, `~` suv, `^` `v` tikan, `I` muz, `J` batut, `=` lava, `S` start, `O` halqa,
   `C` bayroqcha (checkpoint), `L` jon, `E` darvoza, `H`/`V` dushman.
-- Yangi daraja qo'shsang: `client/src/games/qizil-top/count.ts` dagi `LEVEL_COUNT` ni ham oshir.
-- To'g'ridan-to'g'ri havola: `https://t.me/<bot>/app?startapp=qizil` (yoki `qizil_2` — 2-daraja, agar ochilgan bo'lsa).
+- To'g'ridan-to'g'ri havola: `https://t.me/<bot>/app?startapp=qizil` (yoki `qizil_7` — 7-daraja, agar ochilgan bo'lsa).
+
+## 18. Shaxmat
+
+- Fayllar: `client/src/games/shaxmat/` — `logic.ts` (to'liq qoidalar: rokirovka, en passant, aylanish, mat/pat, 50 yurish, 3 marta takrorlanish, kuch yetishmasligi; FEN, SAN),
+  `ai.ts` (alfa-beta + TT + quiescence + null-move; 5 daraja: chuqurlik, vaqt, "shovqin"), `ai.worker.ts` (bot alohida oqimda — ekran qotmaydi; Worker bo'lmasa asosiy oqimda), `index.ts`, `pieces.ts` (o'zimiz chizgan SVG donalar).
+- Rejimlar: 🤖 bot (rangni tanlash, ↶ qaytarish, 💡 maslahat, o'yin saqlanadi), 📱 bitta telefonda ikki kishi, 🌐 online (`shaxmat_r<XONA>` havola, xona yaratgan — oq).
+- Online holat: `{ n, moves: ["e2e4", …] }` — har tomon yurishlarni qayta qo'llab tekshiradi. Taslim: `POST /api/room/resign` (navbatdan qat'i nazar; server holatga `resign: <o'rindiq>` yozadi).
+- Reyting: faqat botni yutganda, `level` = bot darajasi (1..5). Ochko = 200 + 150·(daraja−1) + tezlik bonusi − qaytarish/maslahat jarimasi.
+- Testlar: `cd client && npm run test:shaxmat` — perft (5 ta mashhur pozitsiya), mat/pat/durang, SAN, bot 1 yurishda matni topadi, Usta Yangi boshlovchini yutadi.

@@ -1,4 +1,4 @@
-"""Online xonalar: ikki kishilik navbatma-navbat o'yinlar (Bilyard, Nard, Kamonchi duel).
+"""Online xonalar: ikki kishilik navbatma-navbat o'yinlar (Bilyard, Nard, Kamonchi duel, Shaxmat).
 
 Server o'yin qoidalarini bilmaydi: holat (state) — klient yuboradigan JSON. Server faqat kuzatadi:
   * navbat kimda (turn = 0/1) — faqat o'sha o'yinchi yurish yuborishi mumkin;
@@ -19,7 +19,7 @@ from aiohttp import web
 from .db import DB
 
 ALPHABET = "abcdefghjkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789"
-ROOM_GAMES = {"bilyard", "nard", "kamonchi"}
+ROOM_GAMES = {"bilyard", "nard", "kamonchi", "shaxmat"}
 MAX_STATE = 64 * 1024
 POLL_S = 25
 NOTIFY_AFTER_S = 20  # raqib shuncha vaqt kutmayotgan bo'lsa — botdan xabar
@@ -185,12 +185,40 @@ async def move_room(request: web.Request) -> web.Response:
     return web.json_response(_public(r, uid))
 
 
+async def resign_room(request: web.Request) -> web.Response:
+    """Taslim bo'lish: navbatdan qat'i nazar. Holat o'zgarmaydi, faqat `resign: <o'rindiq>` qo'shiladi."""
+    uid = int(request["user"]["id"])
+    b = await _body(request)
+    db: DB = request.app[DB_KEY]
+    r = await db.room_get(str(b.get("id", "")))
+    if not r:
+        raise web.HTTPNotFound(text="xona topilmadi")
+    seat = 0 if r["p0"] == uid else 1 if r["p1"] == uid else -1
+    if seat < 0:
+        raise web.HTTPForbidden(text="bu xonada emassiz")
+    if r["status"] != "play":
+        raise web.HTTPConflict(text="o'yin davom etmayapti")
+    try:
+        state = json.loads(r["state"]) if r["state"] else {}
+    except ValueError:
+        state = {}
+    if not isinstance(state, dict):
+        state = {"value": state}
+    state["resign"] = seat
+    await db.room_update(r["id"], json.dumps(state, separators=(",", ":"), ensure_ascii=False), r["turn"], "done")
+    r = await db.room_get(r["id"])
+    request.app[HUB_KEY].wake(r["id"])
+    await _maybe_notify(request, r, 1 - seat, "🏳 Raqib taslim bo'ldi — siz yutdingiz!")
+    return web.json_response(_public(r, uid))
+
+
 def setup_rooms(app: web.Application) -> None:
     app[HUB_KEY] = RoomHub()
     app.router.add_post("/api/room", create_room)
     app.router.add_post("/api/room/join", join_room)
     app.router.add_get("/api/room", get_room)
     app.router.add_post("/api/room/move", move_room)
+    app.router.add_post("/api/room/resign", resign_room)
 
 
 # DB_KEY api.py da e'lon qilingan — aylanma importsiz olish uchun shu yerda takrorlanmaydi

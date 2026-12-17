@@ -1,6 +1,6 @@
 /* Qizil To'p — katalog ichidagi o'yin moduli. Retro platformer, eski tugmali telefon ko'rinishida. */
 import './qt.css';
-import { World, type GameEvent, type Input } from './world';
+import { World, type GameEvent, type Input, type Theme } from './world';
 import { Renderer, SH, SW } from './render';
 import { LEVELS } from './levels';
 import { progress, recordResult } from './progress';
@@ -31,7 +31,19 @@ const KEYS: { k: string; sub: string; act?: Partial<Input> }[] = [
   { k: '#', sub: '' },
 ];
 
+/** Olamlar: har 4 daraja — yangi joy va yangi to'siq. */
+const WORLDS: Record<Theme, { name: string; icon: string; tip: string }> = {
+  city: { name: 'Shahar', icon: '🏙', tip: 'Tikan, jarlik va ustunlar' },
+  cave: { name: 'G‘or', icon: '🦇', tip: 'Past tunnel — shiftdagi tikanga sakrama!' },
+  sea: { name: 'Suv osti', icon: '🐠', tip: 'Suvda to‘p qalqiydi — sakrab chiq' },
+  garden: { name: 'Batut bog‘i', icon: '🌳', tip: 'Batut seni baland otadi' },
+  ice: { name: 'Muz tog‘lari', icon: '❄️', tip: 'Muzda to‘xtash qiyin — oldindan tormoz ber' },
+  volcano: { name: 'Vulqon', icon: '🌋', tip: 'Lavaga tegma, dushmanlar tez!' },
+};
+const themeOf = (i: number): Theme => LEVELS[i].theme ?? 'city';
+
 const sfx = {
+  spring: () => tone(260, 0.18, 'square', 0.12, 0, 3),
   jump: () => tone(420, 0.07, 'square', 0.12, 0, 1.6),
   bounce: () => tone(220, 0.05, 'square', 0.08),
   ring: () => {
@@ -113,10 +125,10 @@ class QizilTop implements GameHandle {
        <div class="qt-logo">
          <div class="qt-logo-ball"></div>
          <h1>QIZIL <b>TO‘P</b></h1>
-         <p class="sub">Retro sarguzasht · ⭐ ${total} / ${LEVELS.length * 3}</p>
+         <p class="sub">${LEVELS.length} daraja · 6 olam · ⭐ ${total} / ${LEVELS.length * 3}</p>
        </div>
        <div class="menu">
-         <button class="btn primary" data-act="play">▶ O'ynash · ${next}-daraja</button>
+         <button class="btn primary" data-act="play">▶ O'ynash · ${next}-daraja ${WORLDS[themeOf(next - 1)].icon}</button>
          <button class="btn" data-act="levels">🗂 Darajalar</button>
          <button class="btn" data-act="board">🏆 Reyting</button>
          <button class="btn ghost" data-act="mute">${settings.data.muted ? '🔇 Tovush o‘chiq' : '🔊 Tovush yoqiq'}</button>
@@ -141,26 +153,33 @@ class QizilTop implements GameHandle {
   private showLevels = (): void => {
     telegram.backButton(this.showMenu);
     const p = progress.data;
-    const tiles = LEVELS.map((l, i) => {
+    let html = '';
+    LEVELS.forEach((l, i) => {
       const id = i + 1;
+      const th = themeOf(i);
+      if (i === 0 || themeOf(i - 1) !== th) {
+        if (i) html += '</div>';
+        const wd = WORLDS[th];
+        html += `<div class="qt-world qt-w-${th}"><b>${wd.icon} ${esc(wd.name)}</b><small>${esc(wd.tip)}</small></div><div class="grid qt-grid">`;
+      }
       const locked = id > p.unlocked;
-      return `<button class="tile ${locked ? 'locked' : ''}" data-lvl="${id}" ${locked ? 'disabled' : ''}>
+      html += `<button class="tile ${locked ? 'locked' : ''}" data-lvl="${id}" ${locked ? 'disabled' : ''}>
         <span class="num">${locked ? '🔒' : id}</span>
         <span class="stars">${locked ? '' : starsHtml(p.stars[String(id)] ?? 0)}</span>
         <span class="lname">${esc(l.name)}</span>
       </button>`;
-    }).join('');
+    });
+    html += '</div>';
     render(
       this.ui,
-      `<div class="head"><button class="icon" data-act="back">‹</button><h2>Darajalar</h2></div>
-       <div class="grid qt-grid">${tiles}</div>
-       <p class="hint">Yangi darajalar tez orada qo‘shiladi.</p>`,
+      `<div class="head"><button class="icon" data-act="back">‹</button><h2>Darajalar</h2></div>${html}`,
       'screen qt-menu',
     );
     bind(this.ui, { back: this.showMenu });
     this.ui.querySelectorAll<HTMLButtonElement>('[data-lvl]').forEach((b) =>
       b.addEventListener('click', () => this.start(Number(b.dataset.lvl) - 1)),
     );
+    this.ui.querySelector(`[data-lvl="${Math.min(p.unlocked, LEVELS.length)}"]`)?.scrollIntoView({ block: 'center' });
   };
 
   private async showBoard(): Promise<void> {
@@ -208,7 +227,7 @@ class QizilTop implements GameHandle {
       `<div class="qt-phone">
          <div class="qt-top"><span class="qt-speaker"></span><span class="qt-brand">QIZIL TO‘P</span></div>
          <div class="qt-bezel"><canvas class="qt-screen" width="${SW}" height="${SH}"></canvas>
-           <div class="qt-banner" id="qt-banner">${idx + 1}. ${esc(lvl.name)}</div></div>
+           <div class="qt-banner" id="qt-banner"><small>${WORLDS[themeOf(idx)].icon} ${esc(WORLDS[themeOf(idx)].name)}</small>${idx + 1}. ${esc(lvl.name)}${idx === 0 || themeOf(idx - 1) !== themeOf(idx) ? `<em>${esc(WORLDS[themeOf(idx)].tip)}</em>` : ''}</div></div>
          <div class="qt-soft">
            <button class="qt-softkey" data-act="pause">Pauza</button>
            <span class="qt-nav"></span>
@@ -239,7 +258,7 @@ class QizilTop implements GameHandle {
     this.acc = 0;
     this.last = performance.now();
     const banner = this.ui.querySelector<HTMLElement>('#qt-banner')!;
-    setTimeout(() => banner.classList.add('hide'), 1600);
+    setTimeout(() => banner.classList.add('hide'), banner.querySelector('em') ? 2600 : 1600);
     if (import.meta.env.DEV) (window as unknown as { __qt: World }).__qt = world;
     this.raf = requestAnimationFrame(this.frame);
   }
@@ -281,17 +300,26 @@ class QizilTop implements GameHandle {
           break;
         case 'bounce':
           sfx.bounce();
+          this.renderer?.burst('land');
+          break;
+        case 'spring':
+          sfx.spring();
+          telegram.haptic('medium');
+          this.renderer?.burst('spring');
           break;
         case 'ring':
           sfx.ring();
           telegram.haptic('light');
+          this.renderer?.burst('ring');
           break;
         case 'check':
           sfx.check();
           telegram.haptic('light');
+          this.renderer?.burst('check');
           break;
         case 'life':
           sfx.life();
+          this.renderer?.burst('life');
           telegram.haptic('success');
           break;
         case 'open':

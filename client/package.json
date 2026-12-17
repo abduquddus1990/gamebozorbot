@@ -6,7 +6,9 @@
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview --host",
     "typecheck": "tsc --noEmit",
-    "test:qizil": "esbuild scripts/qizil-sim.ts --bundle --platform=node --outfile=node_modules/.cache/qizil-sim.js --log-level=warning && node node_modules/.cache/qizil-sim.js"
+    "test:qizil": "esbuild scripts/qizil-sim.ts --bundle --platform=node --outfile=node_modules/.cache/qizil-sim.js --log-level=warning && node node_modules/.cache/qizil-sim.js",
+    "gen:qizil": "esbuild scripts/qizil-levels.ts --bundle --platform=node --format=esm --outfile=node_modules/.cache/qizil-levels.mjs --log-level=warning && node node_modules/.cache/qizil-levels.mjs",
+    "test:shaxmat": "esbuild scripts/shaxmat-test.ts --bundle --platform=node --outfile=node_modules/.cache/shaxmat-test.js --log-level=warning && node node_modules/.cache/shaxmat-test.js"
   },
   "dependencies": {
     "pixi.js": "^8.23.0",

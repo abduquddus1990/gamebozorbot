@@ -85,7 +85,7 @@ function showHub(): void {
   const cards = GAMES.map((g) => {
     const sum = g.soon ? 'Tez kunda' : (g.summary?.() ?? '');
     return `<button class="gcard ${g.soon ? 'soon' : ''}" data-game="${g.id}" style="--accent:${g.accent}" ${g.soon ? 'disabled' : ''}>
-      <span class="gicon">${g.icon}</span>
+      <span class="gicon ${g.logo ? 'gsvg' : ''}">${g.logo ?? g.icon}</span>
       <span class="gtext"><b>${esc(g.title)}</b><small>${esc(g.tagline)}</small>${sum ? `<em>${esc(sum)}</em>` : ''}</span>
       <span class="gplay">${g.soon ? '🔒' : '▶'}</span>
     </button>`;

@@ -102,26 +102,23 @@ async def test_api() -> None:
         r = await client.get("/api/leaderboard?game=qizil&level=1", headers=hdr(1, "Ali"))
         assert (await r.json())["top"][0]["score"] == 4800
 
-        # Blok Puzzle: cheksiz (level=1) va kunlik
+        # Shaxmat: faqat botni yutganda, 5 daraja, kunlik yo'q
         await asyncio.sleep(2.05)
-        blk = {"game": "blocks", "level": 1, "score": 1500, "timeMs": 120_000, "stars": 0, "cleared": 0}
-        r = await client.post("/api/score", json=blk, headers=hdr(1, "Ali"))
+        sx = {"game": "shaxmat", "level": 5, "score": 1000, "timeMs": 600_000, "stars": 0, "cleared": 0}
+        r = await client.post("/api/score", json=sx, headers=hdr(1, "Ali"))
         assert r.status == 200, await r.text()
         for k, bad in enumerate((
-            {**blk, "level": 2},  # darajalar yo'q
-            {**blk, "score": 50_000, "timeMs": 10_000},  # juda tez
-            {**blk, "level": 1, "daily": day},  # kunlik faqat level=0
+            {**sx, "level": 6},  # bunday bot yo'q
+            {**sx, "score": 5_000},  # juda katta
+            {**sx, "timeMs": 5_000},  # juda tez
+            {**sx, "level": 0, "daily": day},  # kunlik yo'q
         )):
             r = await client.post("/api/score", json=bad, headers=hdr(200 + k, "Cheat"))
             assert r.status == 400, (bad, r.status)
-        r = await client.post("/api/score", json={**blk, "level": 0, "daily": day, "score": 800}, headers=hdr(2, "Vali"))
-        assert r.status == 200, await r.text()
-        r = await client.get(f"/api/leaderboard?game=blocks&daily={day}", headers=hdr(2, "Vali"))
-        assert (await r.json())["me"]["rank"] == 1
+        r = await client.get("/api/leaderboard?game=shaxmat&level=5", headers=hdr(1, "Ali"))
+        assert (await r.json())["top"][0]["score"] == 1000
         r = await client.get("/api/leaderboard?game=blocks&level=1", headers=hdr(1, "Ali"))
-        assert (await r.json())["top"][0]["score"] == 1500
-        r = await client.get("/api/leaderboard?game=blocks&level=2", headers=hdr(1, "Ali"))
-        assert r.status == 400
+        assert r.status == 400  # Blok Puzzle olib tashlangan
 
         # Minora
         await asyncio.sleep(2.05)
@@ -176,7 +173,7 @@ async def test_api() -> None:
         room = await r.json()
         assert r.status == 200 and room["seat"] == 0 and room["status"] == "wait" and len(room["id"]) == 8, room
         rid = room["id"]
-        assert (await client.post("/api/room", json={"game": "shaxmat"}, headers=hdr(1, "Ali"))).status == 400
+        assert (await client.post("/api/room", json={"game": "blocks"}, headers=hdr(1, "Ali"))).status == 400
         r = await client.post("/api/room/join", json={"id": rid}, headers=hdr(2, "Vali"))
         j = await r.json()
         assert j["seat"] == 1 and j["status"] == "play" and j["names"] == ["Ali", "Vali"], j
@@ -200,6 +197,20 @@ async def test_api() -> None:
         assert r.status == 409  # tugagan
         r = await client.post("/api/room", json={"game": "nard", "state": "x" * 70_000}, headers=hdr(1, "Ali"))
         assert r.status == 413
+
+        # Shaxmat: taslim bo'lish navbatdan qat'i nazar; holat saqlanadi, resign = o'rindiq
+        r = await client.post("/api/room", json={"game": "shaxmat", "state": {"n": 0, "moves": []}}, headers=hdr(1, "Ali"))
+        sid = (await r.json())["id"]
+        r = await client.post("/api/room/resign", json={"id": sid}, headers=hdr(1, "Ali"))
+        assert r.status == 409  # hali raqib yo'q
+        await client.post("/api/room/join", json={"id": sid}, headers=hdr(2, "Vali"))
+        r = await client.post("/api/room/resign", json={"id": sid}, headers=hdr(3, "Begona"))
+        assert r.status == 403
+        r = await client.post("/api/room/resign", json={"id": sid}, headers=hdr(2, "Vali"))  # navbat Alida, Vali taslim
+        got = await r.json()
+        assert got["status"] == "done" and got["state"] == {"n": 0, "moves": [], "resign": 1}, got
+        r = await client.post("/api/room/resign", json={"id": sid}, headers=hdr(1, "Ali"))
+        assert r.status == 409  # tugagan
 
         # Kunlik hisobot: ilovani ochganlar va o'yinlar bo'yicha
         rep = await db.day_report(day)

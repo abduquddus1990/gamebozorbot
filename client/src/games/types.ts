@@ -30,6 +30,8 @@ export interface GameMeta {
   title: string;
   tagline: string;
   icon: string; // emoji
+  /** Ixtiyoriy SVG logo — bo'lsa, katalogda emoji o'rniga chiqadi. */
+  logo?: string;
   accent: string; // kartochka rangi
   /** Kodni faqat o'yin tanlanganda yuklaydi (alohida JS bo'lak). */
   load?: () => Promise<GameModule>;
