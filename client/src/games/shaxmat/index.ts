@@ -1,8 +1,10 @@
-/* Shaxmat — botga qarshi (5 daraja), bitta telefonda ikki kishi, do'st bilan online. */
+/* Shaxmat — botga qarshi (5 daraja), bitta telefonda ikki kishi, do'st bilan online.
+ * Do'st bilan o'yinda shaxmat soati (5/10/15/20 daqiqa): online'da vaqtni server hisoblaydi.
+ * Pastdagi ⏮ ◀ ▶ ⏭ — avvalgi yurishlarni taxtada ko'rish; durang taklifi; yutilgan donalar va material ustunligi. */
 import './shaxmat.css';
 import {
-  BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, Position, colorOf, mFlag, mFrom, mPromo, mTo, replay, result, san, typeOf, uci,
-  F_EP, type Result,
+  BISHOP, KING, KNIGHT, PAWN, QUEEN, ROOK, Position, colorOf, mFlag, mFrom, mPromo, mTo, replay, result, san, timeoutResult,
+  typeOf, uci, F_EP, type Result,
 } from './logic';
 import { LEVELS, search } from './ai';
 import { DEFS, pieceSvg } from './pieces';
@@ -20,13 +22,27 @@ const GAME_ID = 'shaxmat';
 const ROOM_KEY = 'gh_shaxmat_room_v1';
 export const SAVE_KEY = 'gh_shaxmat_save_v1';
 
-type Mode = { kind: 'bot'; level: number; color: 0 | 1 } | { kind: 'local' } | { kind: 'online' };
+type Mode = { kind: 'bot'; level: number; color: 0 | 1 } | { kind: 'local'; clock: number } | { kind: 'online' };
+
+/** Do'st bilan o'yinda tanlanadigan vaqtlar (daqiqa). */
+const CLOCKS = [5, 10, 15, 20];
+const DEFAULT_CLOCK = 10;
 
 interface NetState {
   n: number;
   moves: string[];
   /** Server qo'yadi: taslim bo'lgan o'rindiq (0/1). */
   resign?: number;
+  /** Server: shaxmat soati (ms). at — navbatdagi o'yinchi soati qachondan yurayapti (server vaqti). */
+  clock?: { base: number; left: [number, number]; at: number | null };
+  /** Server: vaqti tugagan o'rindiq. */
+  timeout?: number;
+  /** Server: durang taklif qilgan o'rindiq; drawAt — har o'rindiq oxirgi marta qaysi yurishda taklif qilgan. */
+  drawOffer?: number;
+  drawAt?: [number, number];
+  draw?: 'agreed';
+  /** Server sanagan yurishlar. */
+  mv?: number;
 }
 
 interface Save {
@@ -45,13 +61,15 @@ const REASON: Record<Result['reason'], string> = {
   repeat: 'Uch marta takrorlandi — durang',
   material: 'Mat qilishga kuch yetmaydi — durang',
   resign: 'Taslim bo‘ldi',
+  timeout: 'Vaqt tugadi',
+  agreed: 'Kelishilgan durang',
 };
 
 const VAL = [0, 1, 3, 3, 5, 9, 0];
 
 class ChessApp implements GameHandle {
   private alive = true;
-  private mode: Mode = { kind: 'local' };
+  private mode: Mode = { kind: 'local', clock: DEFAULT_CLOCK };
   private pos = new Position();
   private moves: string[] = [];
   private sans: string[] = [];
@@ -77,6 +95,15 @@ class ChessApp implements GameHandle {
   private shown = new Int8Array(64); // ekranda ko'rsatilgan holat
   private boardTab = 0;
   private epoch = 0;
+  /** Tarixni ko'rish: -1 — joriy holat, aks holda nechanchi yarim-yurishdan keyingi holat. */
+  private view = -1;
+  private viewPos: Position | null = null;
+  private viewLast: number | null = null;
+  /** Bitta telefondagi o'yin soati (Date.now asosida). */
+  private lclock: { left: [number, number]; at: number | null } | null = null;
+  private ticker = 0;
+  private drawAsked = false;
+  private lastOffer: number | undefined;
 
   constructor(private ctx: GameContext) {}
 
@@ -86,6 +113,7 @@ class ChessApp implements GameHandle {
 
   init(): void {
     void progress.syncCloud();
+    this.ticker = window.setInterval(this.tick, 250);
     const p = this.ctx.param;
     if (p.startsWith('r') && p.length > 3) void this.joinRoom(p.slice(1));
     else this.showMenu();
@@ -94,10 +122,12 @@ class ChessApp implements GameHandle {
   onHide(): void {
     suspendAudio();
     this.saveBot();
+    if (this.mode.kind === 'local' && !this.over && this.lclock?.at) this.showPause();
   }
 
   destroy(): void {
     this.alive = false;
+    clearInterval(this.ticker);
     this.saveBot();
     this.room?.close();
     this.worker?.terminate();
@@ -115,6 +145,7 @@ class ChessApp implements GameHandle {
     const save = loadSave();
     const room = localStorage.getItem(ROOM_KEY);
     const color = settings.data.chessColor ?? 0;
+    const clk = this.clockMin;
     render(
       this.ui,
       `<div class="head"><button class="icon" data-act="exit">‹</button></div>
@@ -137,6 +168,10 @@ class ChessApp implements GameHandle {
            (l, i) => `<button class="btn" data-lvl="${i}"><b>${i + 1}</b><span>${esc(l.name)}</span><small>${p.wins[i] ? `🏆 ${p.wins[i]}` : ''}</small></button>`,
          ).join('')}</div>
          <div class="sx-sec">👥 Do‘st bilan</div>
+         <div class="sx-color sx-clocks">
+           <span>⏱ Vaqt:</span>
+           ${CLOCKS.map((m) => `<button class="${clk === m ? 'on' : ''}" data-clk="${m}">${m}<small> daq</small></button>`).join('')}
+         </div>
          <button class="btn gold" data-act="online">🌐 Online — havola yuborish</button>
          <button class="btn" data-act="local">📱 Bitta telefonda ikki kishi</button>
          <div class="sx-row">
@@ -152,7 +187,7 @@ class ChessApp implements GameHandle {
       room: () => void this.joinRoom(room!),
       resume: () => save && this.startBot(save.level, save.color, save),
       online: () => void this.createRoom(),
-      local: () => this.start({ kind: 'local' }, []),
+      local: () => this.start({ kind: 'local', clock: this.clockMin }, []),
       board: () => void this.showBoard(),
       mute: () => {
         settings.data.muted = !settings.data.muted;
@@ -169,6 +204,14 @@ class ChessApp implements GameHandle {
         this.showMenu();
       }),
     );
+    this.ui.querySelectorAll<HTMLButtonElement>('[data-clk]').forEach((b) =>
+      b.addEventListener('click', () => {
+        settings.data.chessClock = Number(b.dataset.clk);
+        settings.save();
+        telegram.haptic('light');
+        this.showMenu();
+      }),
+    );
     this.ui.querySelectorAll<HTMLButtonElement>('[data-lvl]').forEach((b) =>
       b.addEventListener('click', () => {
         localStorage.removeItem(SAVE_KEY);
@@ -176,6 +219,11 @@ class ChessApp implements GameHandle {
       }),
     );
   };
+
+  private get clockMin(): number {
+    const c = settings.data.chessClock ?? DEFAULT_CLOCK;
+    return CLOCKS.includes(c) ? c : DEFAULT_CLOCK;
+  }
 
   private async showBoard(): Promise<void> {
     telegram.backButton(this.showMenu);
@@ -220,7 +268,7 @@ class ChessApp implements GameHandle {
       bind(this.ui, { ok: () => closeOverlay(this.ui) });
       return;
     }
-    const room = await Room.create<NetState>(GAME_ID, { n: 0, moves: [] });
+    const room = await Room.create<NetState>(GAME_ID, { n: 0, moves: [] }, { clock: this.clockMin });
     if (!this.alive) return;
     if (!room) {
       overlay(this.ui, `<h2>Xatolik</h2><p class="muted">Server bilan aloqa yo‘q. Keyinroq urinib ko‘r.</p><div class="menu"><button class="btn" data-act="ok">OK</button></div>`);
@@ -263,6 +311,7 @@ class ChessApp implements GameHandle {
     this.names = [me === 0 ? 'Sen' : d.names[0] || 'Do‘st', me === 1 ? 'Sen' : d.names[1] || 'Do‘st'];
     const st = d.state;
     if (st && st.n > this.netN && st.moves.length >= this.moves.length) {
+      this.view = -1;
       this.netN = st.n;
       const fresh = st.moves.slice(this.moves.length);
       const r = replay(st.moves);
@@ -281,15 +330,29 @@ class ChessApp implements GameHandle {
       this.finish({ winner: (1 - st.resign) as 0 | 1, reason: 'resign' });
       return;
     }
+    if (st?.timeout !== undefined && !this.over) {
+      this.finish(timeoutResult(this.pos, st.timeout));
+      return;
+    }
+    if (st?.draw === 'agreed' && !this.over) {
+      this.finish({ winner: -1, reason: 'agreed' });
+      return;
+    }
+    this.syncDrawOffer(d);
     this.updateHud();
     if (d.status === 'wait') {
+      const mins = st?.clock ? Math.round(st.clock.base / 60_000) : 0;
       overlay(
         this.ui,
         `<h2>Do‘stingni chaqir</h2><p class="muted">Havolani yubor — do‘sting ochishi bilan o‘yin boshlanadi. Sen <b>oq</b> donalar bilan birinchi yurasan.</p>
+         ${mins ? `<p class="muted">⏱ Har tomonga <b>${mins} daqiqa</b>. Soat do‘sting kirishi bilan yuradi.</p>` : ''}
          <div class="menu"><button class="btn gold" data-act="inv">📣 Taklif yuborish</button><button class="btn ghost" data-act="menu">☰ Menyu</button></div>
          <p class="muted small sx-wait">⏳ kutilmoqda…</p>`,
       );
-      bind(this.ui, { inv: () => this.room?.invite('♞ Shaxmat o‘ynaymizmi? Men kutayapman — bos va boshla!'), menu: this.showMenu });
+      bind(this.ui, {
+        inv: () => this.room?.invite(`♞ Shaxmat o‘ynaymizmi?${mins ? ` ⏱ ${mins} daqiqadan.` : ''} Men kutayapman — bos va boshla!`),
+        menu: this.showMenu,
+      });
       return;
     }
     if (this.ui.querySelector('.sx-wait')) closeOverlay(this.ui);
@@ -330,8 +393,14 @@ class ChessApp implements GameHandle {
     this.baseMs = 0;
     this.startedAt = performance.now();
     this.flipped = flipped;
+    this.view = -1;
+    this.viewPos = null;
+    this.drawAsked = false;
+    this.lastOffer = undefined;
+    this.lclock = mode.kind === 'local' ? { left: [mode.clock * 60_000, mode.clock * 60_000], at: Date.now() } : null;
     if (mode.kind === 'bot') this.names = mode.color === 0 ? ['Sen', `🤖 ${LEVELS[mode.level].name}`] : [`🤖 ${LEVELS[mode.level].name}`, 'Sen'];
     else if (mode.kind === 'local') this.names = ['Oq', 'Qora'];
+    const canDraw = mode.kind !== 'bot';
     const files = 'abcdefgh';
     const coords = Array.from({ length: 8 }, (_, i) => `<i style="left:${i * 12.5}%">${files[i]}</i>`).join('');
     const ranks = Array.from({ length: 8 }, (_, i) => `<i style="top:${i * 12.5}%">${8 - i}</i>`).join('');
@@ -351,16 +420,35 @@ class ChessApp implements GameHandle {
          </div>
          <div class="sx-player me" id="sp-bot"></div>
        </div>
-       <div class="sx-moves" id="sx-moves"></div>
+       <div class="sx-hist">
+         <button data-nav="first" aria-label="Boshiga">⏮</button><button data-nav="prev" aria-label="Oldingi">◀</button>
+         <div class="sx-moves" id="sx-moves"></div>
+         <button data-nav="next" aria-label="Keyingi">▶</button><button data-nav="last" aria-label="Joriy">⏭</button>
+       </div>
        <div class="sx-bar">
          ${mode.kind !== 'online' ? '<button class="btn ghost" data-act="undo">↶<small>Qaytarish</small></button>' : ''}
          ${mode.kind === 'bot' ? '<button class="btn ghost" data-act="hint">💡<small>Maslahat</small></button>' : ''}
          ${mode.kind === 'local' ? '<button class="btn ghost" data-act="flip">⇅<small>Burish</small></button>' : ''}
+         ${canDraw ? '<button class="btn ghost" data-act="draw">🤝<small>Durang</small></button>' : ''}
          <button class="btn ghost" data-act="resign">🏳️<small>Taslim</small></button>
        </div>`,
       'screen sx-game sx-bg',
     );
-    bind(this.ui, { pause: this.showPause, undo: this.undo, hint: () => void this.hint(), flip: this.flip, resign: this.askResign });
+    bind(this.ui, {
+      pause: this.showPause,
+      undo: this.undo,
+      hint: () => void this.hint(),
+      flip: this.flip,
+      resign: this.askResign,
+      draw: this.askDraw,
+    });
+    this.ui.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) =>
+      b.addEventListener('click', () => this.nav(b.dataset.nav as 'first' | 'prev' | 'next' | 'last')),
+    );
+    this.ui.querySelector('#sx-moves')!.addEventListener('click', (e) => {
+      const ply = (e.target as HTMLElement).closest<HTMLElement>('[data-ply]');
+      if (ply) this.setView(Number(ply.dataset.ply));
+    });
     telegram.backButton(this.showPause);
     telegram.closingConfirmation(mode.kind !== 'online');
     const board = this.ui.querySelector<HTMLElement>('#sx-board')!;
@@ -375,6 +463,7 @@ class ChessApp implements GameHandle {
   /** Ekrandan chiqish: bot so'rovlarini bekor qilish, online xonani yopish. */
   private leave(keepRoom = false): void {
     this.epoch++;
+    this.lclock = null;
     this.pending.clear();
     this.busy = false;
     if (!keepRoom) {
@@ -391,7 +480,7 @@ class ChessApp implements GameHandle {
   }
 
   private get canMove(): boolean {
-    if (this.over || this.busy) return false;
+    if (this.over || this.busy || this.view >= 0) return false;
     if (this.mode.kind === 'local') return true;
     if (this.mode.kind === 'online') return !!this.room && this.room.data.status === 'play' && this.room.data.seat === this.pos.turn;
     return this.pos.turn === this.mode.color;
@@ -415,7 +504,7 @@ class ChessApp implements GameHandle {
     const layer = this.ui.querySelector<HTMLElement>('#sx-pcs');
     if (!layer) return;
     layer.classList.toggle('anim', animate);
-    const next = this.pos.b;
+    const next = this.shownPos.b;
     const gone: number[] = [];
     const born: number[] = [];
     for (let sq = 0; sq < 64; sq++) {
@@ -483,12 +572,15 @@ class ChessApp implements GameHandle {
     const cells = this.ui.querySelectorAll<HTMLElement>('.sx-sq > div');
     if (!cells.length) return;
     const targets = new Map<number, boolean>();
-    if (this.sel >= 0) for (const m of this.legal) if (mFrom(m) === this.sel) targets.set(mTo(m), !!this.pos.b[mTo(m)] || !!(mFlag(m) & F_EP));
-    const checkSq = this.pos.inCheck() ? this.pos.kings[this.pos.turn] : -1;
-    const lf = this.lastMove !== null ? mFrom(this.lastMove) : -1;
-    const lt = this.lastMove !== null ? mTo(this.lastMove) : -1;
-    const hf = this.hintMove !== null ? mFrom(this.hintMove) : -1;
-    const ht = this.hintMove !== null ? mTo(this.hintMove) : -1;
+    const live = this.view < 0;
+    if (live && this.sel >= 0) for (const m of this.legal) if (mFrom(m) === this.sel) targets.set(mTo(m), !!this.pos.b[mTo(m)] || !!(mFlag(m) & F_EP));
+    const sp = this.shownPos;
+    const checkSq = sp.inCheck() ? sp.kings[sp.turn] : -1;
+    const last = live ? this.lastMove : this.viewLast;
+    const lf = last !== null ? mFrom(last) : -1;
+    const lt = last !== null ? mTo(last) : -1;
+    const hf = live && this.hintMove !== null ? mFrom(this.hintMove) : -1;
+    const ht = live && this.hintMove !== null ? mTo(this.hintMove) : -1;
     cells.forEach((cell, i) => {
       // i — ekrandagi tartib (chapdan o'ngga, yuqoridan pastga)
       const x = i & 7;
@@ -507,9 +599,52 @@ class ChessApp implements GameHandle {
     const ranks = this.ui.querySelectorAll<HTMLElement>('.sx-ranks i');
     files.forEach((el, i) => (el.textContent = 'abcdefgh'[this.flipped ? 7 - i : i]));
     ranks.forEach((el, i) => (el.textContent = String(this.flipped ? i + 1 : 8 - i)));
+    const board = this.ui.querySelector<HTMLElement>('#sx-board');
+    if (board) {
+      board.classList.toggle('hist', !live);
+      board.dataset.label = live ? '' : `👁 ${this.view}/${this.moves.length} — taxtani bos: joriy holat`;
+    }
+  }
+
+  // ------------------------------------------------------------------ tarix (⏮ ◀ ▶ ⏭)
+
+  private get shownPos(): Position {
+    return this.view >= 0 && this.viewPos ? this.viewPos : this.pos;
+  }
+
+  /** ply — nechta yarim-yurishdan keyingi holat (0 — boshlang'ich, moves.length — joriy). */
+  private setView(ply: number): void {
+    const n = this.moves.length;
+    ply = Math.max(0, Math.min(n, ply));
+    const cur = this.view < 0 ? n : this.view;
+    if (ply === cur) return;
+    if (ply === n) {
+      this.view = -1;
+      this.viewPos = null;
+    } else {
+      const r = replay(this.moves.slice(0, ply));
+      this.view = ply;
+      this.viewPos = r.pos;
+      this.viewLast = r.last;
+    }
+    this.sel = -1;
+    this.syncBoard(true);
+    this.updateHud();
+    sfx.place();
+    telegram.haptic('light');
+  }
+
+  private nav(to: 'first' | 'prev' | 'next' | 'last'): void {
+    const n = this.moves.length;
+    const cur = this.view < 0 ? n : this.view;
+    this.setView(to === 'first' ? 0 : to === 'prev' ? cur - 1 : to === 'next' ? cur + 1 : n);
   }
 
   private onTap = (e: PointerEvent): void => {
+    if (this.view >= 0) {
+      this.setView(this.moves.length); // tarixdan joriy holatga
+      return;
+    }
     if (!this.canMove) return;
     const board = e.currentTarget as HTMLElement;
     const rc = board.getBoundingClientRect();
@@ -558,6 +693,14 @@ class ChessApp implements GameHandle {
   }
 
   private applyMove(m: number): void {
+    this.view = -1;
+    this.viewPos = null;
+    const lc = this.lclock;
+    if (lc?.at && this.mode.kind === 'local' && !this.over) {
+      const now = Date.now();
+      lc.left[this.pos.turn] = Math.max(0, lc.left[this.pos.turn] - (now - lc.at));
+      lc.at = now;
+    }
     this.sans.push(san(this.pos, m, this.legal));
     this.moves.push(uci(m));
     this.pos.make(m);
@@ -715,6 +858,8 @@ class ChessApp implements GameHandle {
       this.undos++;
     }
     const moves = this.moves.slice(0, -n);
+    this.view = -1;
+    this.viewPos = null;
     const r = replay(moves);
     this.pos = r.pos;
     this.moves = moves;
@@ -741,23 +886,182 @@ class ChessApp implements GameHandle {
     const fill = (id: string, c: number) => {
       const el = this.ui.querySelector<HTMLElement>(id);
       if (!el) return;
-      const capt = captured(this.pos, c); // c tomoni urgan donalar
-      const diff = material(this.pos, c) - material(this.pos, 1 - c);
+      const sp = this.shownPos;
+      const capt = captured(sp, c); // c tomoni urgan donalar
+      const diff = material(sp, c) - material(sp, 1 - c);
       el.classList.toggle('on', !this.over && this.pos.turn === c);
-      el.innerHTML = `<i class="sx-chip ${c ? 'b' : 'w'}"></i><b>${esc(this.names[c])}</b>
-        <span class="sx-capt">${capt.map((t) => pieceSvg(t, 1 - c)).join('')}${diff > 0 ? `<em>+${diff}</em>` : ''}</span>`;
+      const offer = this.netState?.drawOffer === c && !this.over ? '<span class="sx-offer">🤝</span>' : '';
+      el.innerHTML = `<i class="sx-chip ${c ? 'b' : 'w'}"></i><b>${esc(this.names[c])}</b>${offer}
+        <span class="sx-capt">${capt.map((t) => pieceSvg(t, 1 - c)).join('')}${diff > 0 ? `<em>+${diff}</em>` : ''}</span>
+        ${this.hasClock ? `<span class="sx-clk" data-c="${c}"></span>` : ''}`;
     };
     fill('#sp-top', topColor);
     fill('#sp-bot', botColor);
     const list = this.ui.querySelector<HTMLElement>('#sx-moves');
     if (list) {
+      const cur = (this.view < 0 ? this.moves.length : this.view) - 1; // ko'rsatilayotgan oxirgi yarim-yurish
+      const ply = (k: number) => `<b data-ply="${k + 1}" class="${k === cur ? 'cur' : ''}">${esc(this.sans[k])}</b>`;
       let html = '';
       for (let i = 0; i < this.sans.length; i += 2) {
-        html += `<span><i>${i / 2 + 1}.</i>${esc(this.sans[i])}${this.sans[i + 1] ? ` ${esc(this.sans[i + 1])}` : ''}</span>`;
+        html += `<span><i>${i / 2 + 1}.</i>${ply(i)}${this.sans[i + 1] ? ` ${ply(i + 1)}` : ''}</span>`;
       }
       list.innerHTML = html || '<span class="muted">Oqlar boshlaydi</span>';
-      list.scrollLeft = list.scrollWidth;
+      const curEl = list.querySelector<HTMLElement>('.cur');
+      if (this.view < 0 || !curEl) list.scrollLeft = list.scrollWidth;
+      else list.scrollLeft = curEl.offsetLeft - list.clientWidth / 2;
     }
+    const n = this.moves.length;
+    const at = this.view < 0 ? n : this.view;
+    this.ui.querySelectorAll<HTMLButtonElement>('[data-nav]').forEach((b) => {
+      const back = b.dataset.nav === 'first' || b.dataset.nav === 'prev';
+      b.disabled = back ? at <= 0 : at >= n;
+    });
+    this.updateClocks();
+  }
+
+  // ------------------------------------------------------------------ shaxmat soati
+
+  private get netState(): NetState | null {
+    return this.mode.kind === 'online' ? (this.room?.data.state ?? null) : null;
+  }
+
+  private get hasClock(): boolean {
+    return this.mode.kind === 'local' ? !!this.lclock : !!this.netState?.clock;
+  }
+
+  /** c tomonning qolgan vaqti (ms) yoki null (soatsiz o'yin). */
+  private timeLeft(c: number): number | null {
+    if (this.mode.kind === 'local' && this.lclock) {
+      const lc = this.lclock;
+      const run = !this.over && lc.at !== null && this.pos.turn === c;
+      return Math.max(0, lc.left[c] - (run ? Date.now() - lc.at! : 0));
+    }
+    const room = this.room;
+    const clk = this.netState?.clock;
+    if (!room || !clk) return null;
+    const run = room.data.status === 'play' && !this.over && clk.at !== null && room.data.turn === c;
+    return Math.max(0, clk.left[c] - (run ? room.serverNow() - clk.at! : 0));
+  }
+
+  private updateClocks(): void {
+    this.ui.querySelectorAll<HTMLElement>('.sx-clk').forEach((el) => {
+      const c = Number(el.dataset.c);
+      const ms = this.timeLeft(c);
+      if (ms === null) return;
+      const s = ms / 1000;
+      el.textContent = s < 10 ? s.toFixed(1) : `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+      const running = !this.over && this.pos.turn === c && (this.mode.kind === 'local' ? !!this.lclock?.at : this.room?.data.status === 'play');
+      el.classList.toggle('run', running);
+      el.classList.toggle('low', s < 30);
+    });
+  }
+
+  private tick = (): void => {
+    if (!this.alive || !this.hasClock) return;
+    this.updateClocks();
+    // bitta telefonda: vaqt tugashini shu yerning o'zi aniqlaydi (online'da — server)
+    if (this.mode.kind === 'local' && this.lclock?.at && !this.over) {
+      const c = this.pos.turn;
+      if ((this.timeLeft(c) ?? 1) <= 0) {
+        this.lclock.left[c] = 0;
+        this.lclock.at = null;
+        closeOverlay(this.ui);
+        this.finish(timeoutResult(this.pos, c));
+      }
+    }
+  };
+
+  private pauseLocal(): void {
+    const lc = this.lclock;
+    if (!lc?.at) return;
+    lc.left[this.pos.turn] = Math.max(0, lc.left[this.pos.turn] - (Date.now() - lc.at));
+    lc.at = null;
+  }
+
+  private resumeLocal(): void {
+    if (this.lclock && !this.over && this.lclock.at === null) this.lclock.at = Date.now();
+  }
+
+  // ------------------------------------------------------------------ durang
+
+  private askDraw = (): void => {
+    if (this.over) return;
+    if (this.mode.kind === 'local') {
+      const side = this.pos.turn ? 'Qora' : 'Oq';
+      const other = this.pos.turn ? 'Oq' : 'Qora';
+      overlay(
+        this.ui,
+        `<h2>🤝 Durang taklifi</h2><p class="muted">${side} durang taklif qilmoqda. <b>${other}</b>, rozimisan?</p>
+         <div class="menu"><button class="btn primary" data-act="y">🤝 Qabul qilaman</button><button class="btn ghost" data-act="n">Rad etaman</button></div>`,
+      );
+      bind(this.ui, {
+        y: () => {
+          closeOverlay(this.ui);
+          this.finish({ winner: -1, reason: 'agreed' });
+        },
+        n: () => closeOverlay(this.ui),
+      });
+      return;
+    }
+    const room = this.room;
+    const st = this.netState;
+    if (!room || room.data.status !== 'play' || !st) return;
+    const me = room.data.seat;
+    if (st.drawOffer === me) return this.toast('⏳ Taklifing raqibda — javobini kut');
+    if (st.drawOffer === 1 - me) return this.answerDraw();
+    if (st.drawAt && st.drawAt[me] === (st.mv ?? 0)) return this.toast('Bu yurishda taklif qilgansan — keyingi yurishdan keyin');
+    overlay(
+      this.ui,
+      `<h2>Durang taklif qilasanmi?</h2><p class="muted">Raqib qabul qilsa — o‘yin durang bilan tugaydi. Raqib yurish qilsa, taklif rad etilgan hisoblanadi.</p>
+       <div class="menu"><button class="btn primary" data-act="y">🤝 Taklif qilish</button><button class="btn ghost" data-act="n">Bekor</button></div>`,
+    );
+    bind(this.ui, {
+      n: () => closeOverlay(this.ui),
+      y: async () => {
+        closeOverlay(this.ui);
+        const ok = await room.draw('offer');
+        if (!this.alive || this.room !== room) return;
+        if (!ok) return this.toast('⚠️ Taklif yuborilmadi');
+        this.applyRoom(room.data);
+        this.toast('🤝 Taklif yuborildi');
+      },
+    });
+  };
+
+  /** Raqib durang taklif qilgan — so'raymiz. */
+  private answerDraw(): void {
+    const room = this.room;
+    if (!room || this.over) return;
+    overlay(
+      this.ui,
+      `<div class="sx-drawq"><h2>🤝 Raqib durang taklif qildi</h2><p class="muted">Qabul qilsang — o‘yin durang bilan tugaydi.</p>
+       <div class="menu"><button class="btn primary" data-act="y">🤝 Qabul qilaman</button><button class="btn ghost" data-act="n">Rad etaman</button></div></div>`,
+    );
+    const reply = async (act: 'accept' | 'decline') => {
+      closeOverlay(this.ui);
+      const ok = await room.draw(act);
+      if (!this.alive || this.room !== room) return;
+      if (ok) this.applyRoom(room.data);
+      else this.toast('⚠️ Aloqa yo‘q — qayta urinib ko‘r');
+    };
+    bind(this.ui, { y: () => void reply('accept'), n: () => void reply('decline') });
+  }
+
+  private syncDrawOffer(d: RoomData<NetState>): void {
+    const offer = d.status === 'play' ? d.state?.drawOffer : undefined;
+    const me = d.seat;
+    if (offer === 1 - me && !this.drawAsked) {
+      this.drawAsked = true;
+      telegram.haptic('medium');
+      tone(520, 0.1, 'triangle', 0.2);
+      this.answerDraw();
+    }
+    if (offer !== 1 - me) {
+      this.drawAsked = false;
+      if (this.ui.querySelector('.sx-drawq')) closeOverlay(this.ui);
+    }
+    if (this.lastOffer === me && offer === undefined && d.status === 'play') this.toast('❌ Raqib durangni rad etdi');
+    this.lastOffer = offer;
   }
 
   private toast(text: string): void {
@@ -775,21 +1079,24 @@ class ChessApp implements GameHandle {
   private showPause = (): void => {
     if (this.over) return this.showMenu();
     const online = this.mode.kind === 'online';
+    this.pauseLocal();
     overlay(
       this.ui,
       `<h2>${online ? 'Online o‘yin' : 'Pauza'}</h2>
-       ${online ? '<p class="muted">O‘yin saqlanadi — navbating kelganda bot xabar beradi.</p>' : this.mode.kind === 'bot' ? '<p class="muted">O‘yin saqlanadi — keyin davom ettirasan.</p>' : ''}
+       ${online ? `<p class="muted">O‘yin saqlanadi — navbating kelganda bot xabar beradi.${this.netState?.clock ? ' ⏱ Online o‘yinda soat to‘xtamaydi!' : ''}</p>` : this.mode.kind === 'bot' ? '<p class="muted">O‘yin saqlanadi — keyin davom ettirasan.</p>' : this.lclock ? '<p class="muted">⏱ Soat to‘xtatildi.</p>' : ''}
        <div class="menu"><button class="btn primary" data-act="r">▶ Davom etish</button>
        ${online ? '<button class="btn gold" data-act="inv">📣 Do‘stga havola</button>' : ''}
        <button class="btn ghost" data-act="m">☰ Menyu</button></div>`,
     );
     telegram.backButton(() => {
       closeOverlay(this.ui);
+      this.resumeLocal();
       telegram.backButton(this.showPause);
     });
     bind(this.ui, {
       r: () => {
         closeOverlay(this.ui);
+        this.resumeLocal();
         telegram.backButton(this.showPause);
       },
       inv: () => this.room?.invite('♞ Shaxmat o‘yinimizga qayt — navbat kutyapti!'),
@@ -826,6 +1133,7 @@ class ChessApp implements GameHandle {
 
   private finish(res: Result): void {
     if (this.over) return;
+    this.pauseLocal();
     this.over = res;
     this.busy = false;
     this.sel = -1;
@@ -842,7 +1150,18 @@ class ChessApp implements GameHandle {
     if (draw) title = 'Durang 🤝';
     else if (mode.kind === 'local') title = `${res.winner ? 'Qora' : 'Oq'} yutdi! 🏆`;
     else title = iWon ? 'G‘alaba! 🏆' : mode.kind === 'bot' ? 'Bot yutdi' : `${esc(this.names[res.winner as 0 | 1])} yutdi`;
-    const why = res.reason === 'resign' ? `${esc(loserName)} taslim bo‘ldi` : REASON[res.reason];
+    const why =
+      res.reason === 'resign'
+        ? loserName === 'Sen'
+          ? 'Taslim bo‘lding'
+          : `${esc(loserName)} taslim bo‘ldi`
+        : res.reason === 'timeout'
+          ? draw
+            ? 'Vaqt tugadi, lekin raqibda mat qilishga kuch yo‘q — durang'
+            : loserName === 'Sen'
+              ? '⏰ Vaqting tugadi'
+              : `⏰ ${esc(loserName)}ning vaqti tugadi`
+          : REASON[res.reason];
     if (iWon || mode.kind === 'local') sfx.win();
     else if (draw) sfx.place();
     else sfx.lose();
@@ -874,10 +1193,13 @@ class ChessApp implements GameHandle {
       );
       telegram.backButton(this.showMenu);
       bind(this.ui, {
-        again: () => (mode.kind === 'bot' ? this.startBot(mode.level, mode.color) : this.start({ kind: 'local' }, [])),
+        again: () => (mode.kind === 'bot' ? this.startBot(mode.level, mode.color) : this.start({ kind: 'local', clock: this.clockMin }, [])),
         up: () => mode.kind === 'bot' && this.startBot(mode.level + 1, mode.color),
         re: () => void this.createRoom(),
-        view: () => closeOverlay(this.ui),
+        view: () => {
+          closeOverlay(this.ui);
+          this.toast('◀ ▶ — yurishlarni qayta ko‘r');
+        },
         menu: this.showMenu,
         share: () =>
           telegram.share(

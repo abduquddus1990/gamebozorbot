@@ -237,7 +237,78 @@ async def test_api() -> None:
         await db.close()
 
 
+async def test_chess_clock_draw() -> None:
+    """Shaxmat soati (server hisoblaydi) va durang taklifi."""
+    from app import rooms
+
+    tmp = Path(tempfile.mkdtemp())
+    cfg = replace(Config(), bot_token=TOKEN, db_path=tmp / "c.db", dev_allow_no_auth=False, allowed_origins=())
+    db = DB(cfg.db_path)
+    await db.open()
+    client = TestClient(TestServer(create_app(cfg, db)))
+    await client.start_server()
+    A, V = hdr(1, "Ali"), hdr(2, "Vali")
+    try:
+        r = await client.post("/api/room", json={"game": "shaxmat", "state": {"n": 0, "moves": []}, "clock": 99}, headers=A)
+        assert r.status == 400  # 1..60 daqiqa
+        # klient soatni o'zi yozolmaydi
+        r = await client.post("/api/room", json={"game": "shaxmat", "state": {"n": 0, "moves": [], "clock": {"left": [1, 1]}}, "clock": 5}, headers=A)
+        j = await r.json()
+        rid = j["id"]
+        assert j["state"]["clock"] == {"base": 300_000, "left": [300_000, 300_000], "at": None}, j
+        assert isinstance(j["now"], int)
+        j = await (await client.post("/api/room/join", json={"id": rid}, headers=V)).json()
+        assert j["state"]["clock"]["at"], j  # oqning soati yura boshladi
+        await asyncio.sleep(0.15)
+        j = await (await client.post("/api/room/move", json={"id": rid, "ver": j["ver"], "state": {"n": 1, "moves": ["e2e4"], "clock": None, "mv": 99}, "turn": 1}, headers=A)).json()
+        c = j["state"]["clock"]
+        assert 299_000 < c["left"][0] <= 300_000 - 150 and c["left"][1] == 300_000 and c["at"], c
+        assert j["state"]["mv"] == 1
+
+        # Durang: Vali taklif qiladi, ikkinchi marta shu yurishda — yo'q; Ali rad etadi
+        r = await client.post("/api/room/draw", json={"id": rid, "act": "accept"}, headers=A)
+        assert r.status == 409  # taklif yo'q
+        j = await (await client.post("/api/room/draw", json={"id": rid, "act": "offer"}, headers=V)).json()
+        assert j["state"]["drawOffer"] == 1
+        r = await client.post("/api/room/draw", json={"id": rid, "act": "accept"}, headers=V)
+        assert r.status == 409  # o'z taklifini qabul qilolmaydi
+        j = await (await client.post("/api/room/draw", json={"id": rid, "act": "decline"}, headers=A)).json()
+        assert "drawOffer" not in j["state"]
+        r = await client.post("/api/room/draw", json={"id": rid, "act": "offer"}, headers=V)
+        assert r.status == 409  # bir yurishda bir marta
+        # Vali yuradi -> endi yana taklif mumkin; Ali taklif qiladi, Vali yursa — rad etilgan hisoblanadi
+        j = await (await client.post("/api/room/move", json={"id": rid, "ver": j["ver"], "state": {"n": 2, "moves": ["e2e4", "e7e5"]}, "turn": 0}, headers=V)).json()
+        j = await (await client.post("/api/room/draw", json={"id": rid, "act": "offer"}, headers=A)).json()
+        assert j["state"]["drawOffer"] == 0
+        j = await (await client.post("/api/room/move", json={"id": rid, "ver": j["ver"], "state": {"n": 3, "moves": ["e2e4", "e7e5", "g1f3"]}, "turn": 1}, headers=A)).json()
+        assert j["state"]["drawOffer"] == 0  # o'z taklifi yurishdan keyin ham turadi
+        j = await (await client.post("/api/room/draw", json={"id": rid, "act": "accept"}, headers=V)).json()
+        assert j["status"] == "done" and j["state"]["draw"] == "agreed" and j["state"]["clock"]["at"] is None, j
+
+        # Vaqt tugashi: 1 daqiqalik o'yin, soatni sun'iy ravishda tugatamiz
+        r = await client.post("/api/room", json={"game": "shaxmat", "state": {"n": 0, "moves": []}, "clock": 1}, headers=A)
+        rid = (await r.json())["id"]
+        j = await (await client.post("/api/room/join", json={"id": rid}, headers=V)).json()
+        row = await db.room_get(rid)
+        st = json.loads(row["state"])
+        st["clock"]["left"] = [400, 60_000]
+        await db.room_update(rid, json.dumps(st), 0, "play")
+        ver = (await db.room_get(rid))["ver"]
+        t0 = time.time()
+        j = await (await client.get(f"/api/room?id={rid}&since={ver}", headers=V)).json()
+        assert time.time() - t0 < 2, "long-poll vaqt tugashi bilan qaytishi kerak"
+        assert j["status"] == "done" and j["state"]["timeout"] == 0 and j["state"]["clock"]["left"][0] == 0, j
+        r = await client.post("/api/room/move", json={"id": rid, "ver": j["ver"], "state": {"n": 1, "moves": ["e2e4"]}, "turn": 1}, headers=A)
+        assert r.status == 409  # vaqt tugagan — yurish qabul qilinmaydi
+        assert rooms.SERVER_KEYS
+        print("✓ shaxmat soati va durang")
+    finally:
+        await client.close()
+        await db.close()
+
+
 if __name__ == "__main__":
     test_auth()
     asyncio.run(test_api())
+    asyncio.run(test_chess_clock_draw())
     print("Hammasi o'tdi ✅")

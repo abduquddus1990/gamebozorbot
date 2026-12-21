@@ -57,6 +57,8 @@ export interface Settings {
   muted: boolean;
   /** Shaxmat: botga qarshi qaysi rang bilan o'ynash (0 oq, 1 qora). */
   chessColor?: 0 | 1;
+  /** Shaxmat: do'st bilan o'yinda har tomonga beriladigan vaqt (daqiqa). */
+  chessClock?: number;
 }
 
 export const settings = new Store<Settings>(

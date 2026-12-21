@@ -318,5 +318,8 @@ Qaysi xizmat/sayt tekshirilishi: `deploy/monitor/monitor.conf`.
   `ai.ts` (alfa-beta + TT + quiescence + null-move; 5 daraja: chuqurlik, vaqt, "shovqin"), `ai.worker.ts` (bot alohida oqimda — ekran qotmaydi; Worker bo'lmasa asosiy oqimda), `index.ts`, `pieces.ts` (o'zimiz chizgan SVG donalar).
 - Rejimlar: 🤖 bot (rangni tanlash, ↶ qaytarish, 💡 maslahat, o'yin saqlanadi), 📱 bitta telefonda ikki kishi, 🌐 online (`shaxmat_r<XONA>` havola, xona yaratgan — oq).
 - Online holat: `{ n, moves: ["e2e4", …] }` — har tomon yurishlarni qayta qo'llab tekshiradi. Taslim: `POST /api/room/resign` (navbatdan qat'i nazar; server holatga `resign: <o'rindiq>` yozadi).
+- Soat (do'st bilan o'yinda): 5/10/15/20 daqiqa. Online'da `POST /api/room` ga `clock: <daqiqa>` beriladi, vaqtni faqat server hisoblaydi (`state.clock = {base, left, at}`), tugasa `timeout: <o'rindiq>` yoziladi. Raqibda mat qilishga kuch bo'lmasa — durang. Botga qarshi o'yinda soat yo'q.
+- Durang: `POST /api/room/draw` `{id, act: offer|accept|decline}` — bir yurishda bir marta taklif; raqib javob o'rniga yursa, rad etilgan hisoblanadi.
+- Tarix: ⏮ ◀ ▶ ⏭ yoki yurish ustiga bosish — o'sha holat ko'rinadi; taxtani bossa, joriy holatga qaytadi.
 - Reyting: faqat botni yutganda, `level` = bot darajasi (1..5). Ochko = 200 + 150·(daraja−1) + tezlik bonusi − qaytarish/maslahat jarimasi.
 - Testlar: `cd client && npm run test:shaxmat` — perft (5 ta mashhur pozitsiya), mat/pat/durang, SAN, bot 1 yurishda matni topadi, Usta Yangi boshlovchini yutadi.

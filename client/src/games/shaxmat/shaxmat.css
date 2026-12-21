@@ -159,6 +159,63 @@
 }
 .sx-moves::-webkit-scrollbar { display: none; }
 .sx-moves i { font-style: normal; color: var(--muted); margin-right: 3px; }
+.sx-moves b { font-weight: 600; padding: 1px 3px; border-radius: 5px; cursor: pointer; }
+.sx-moves b.cur { background: #f2d27a; color: #2a1a0c; }
+
+/* tarix: ⏮ ◀ [yurishlar] ▶ ⏭ */
+.sx-hist { width: 100%; max-width: 520px; display: flex; align-items: center; gap: 4px; }
+.sx-hist .sx-moves { flex: 1; min-width: 0; width: auto; }
+.sx-hist button {
+  flex: none;
+  appearance: none;
+  width: 36px;
+  height: 32px;
+  border-radius: 9px;
+  border: 1px solid var(--line);
+  background: #ffffff12;
+  color: #f2d27a;
+  font-size: 15px;
+  line-height: 1;
+}
+.sx-hist button:active { transform: scale(0.92); }
+.sx-hist button:disabled { opacity: 0.3; }
+.sx-board.hist { box-shadow: 0 0 0 4px #3d6fa8, 0 0 0 6px #1b2f47, 0 14px 30px #000c; }
+.sx-board.hist::after {
+  content: attr(data-label);
+  position: absolute;
+  left: 50%;
+  top: 6px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 9px;
+  border-radius: 10px;
+  background: rgba(20, 30, 45, 0.85);
+  color: #cfe3ff;
+  pointer-events: none;
+  z-index: 3;
+}
+
+/* shaxmat soati */
+.sx-clk {
+  flex: none;
+  min-width: 54px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 15px;
+  font-weight: 800;
+  padding: 3px 7px;
+  border-radius: 8px;
+  background: #00000055;
+  color: #d8cdb8;
+  margin-left: 6px;
+}
+.sx-clk.run { background: #f2d27a; color: #2a1a0c; }
+.sx-clk.low.run { background: #e0483e; color: #fff; animation: sx-pulse 1s ease-in-out infinite; }
+.sx-clk.low { color: #ff8a80; }
+.sx-offer { flex: none; font-size: 14px; animation: sx-bob 1.6s ease-in-out infinite; }
+.sx-clocks button small { font-size: 10px; font-weight: 600; opacity: 0.8; }
 .sx-bar { width: 100%; max-width: 520px; display: flex; gap: 6px; }
 .sx-bar .btn { flex: 1; padding: 6px 4px; font-size: 18px; display: flex; flex-direction: column; align-items: center; gap: 1px; }
 .sx-bar .btn small { font-size: 10px; font-weight: 600; color: var(--muted); }

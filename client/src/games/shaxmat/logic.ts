@@ -430,7 +430,29 @@ export class Position {
   }
 }
 
-export type Result = { winner: 0 | 1 | -1; reason: 'mate' | 'stalemate' | 'fifty' | 'repeat' | 'material' | 'resign' };
+export type Result = {
+  winner: 0 | 1 | -1;
+  reason: 'mate' | 'stalemate' | 'fifty' | 'repeat' | 'material' | 'resign' | 'timeout' | 'agreed';
+};
+
+/** c tomon (nazariy jihatdan) mat qila oladimi: faqat shoh yoki shoh + bitta yengil dona bo'lsa — yo'q. */
+export function canMate(pos: Position, c: number): boolean {
+  let minor = 0;
+  for (let sq = 0; sq < 64; sq++) {
+    const p = pos.b[sq];
+    if (!p || colorOf(p) !== c) continue;
+    const t = typeOf(p);
+    if (t === PAWN || t === ROOK || t === QUEEN) return true;
+    if (t === BISHOP || t === KNIGHT) minor++;
+  }
+  return minor >= 2;
+}
+
+/** Vaqti tugagan o'yinchi yutqazadi; raqibi mat qila olmasa — durang (FIDE 6.9). */
+export function timeoutResult(pos: Position, flagged: number): Result {
+  const other = (1 - flagged) as 0 | 1;
+  return { winner: canMate(pos, other) ? other : -1, reason: 'timeout' };
+}
 
 /** O'yin tugadimi: mat, pat, durang. Yo'q bo'lsa — null. */
 export function result(pos: Position, legal = pos.legal()): Result | null {

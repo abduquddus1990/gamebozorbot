@@ -16,6 +16,8 @@ export interface RoomData<S> {
   status: 'wait' | 'play' | 'done';
   ver: number;
   state: S | null;
+  /** Server vaqti (ms) — shaxmat soatini to'g'ri ko'rsatish uchun. */
+  now?: number;
 }
 
 async function call<T>(path: string, init?: RequestInit, signal?: AbortSignal): Promise<{ data: T | null; status: number }> {
@@ -34,19 +36,32 @@ async function call<T>(path: string, init?: RequestInit, signal?: AbortSignal): 
 
 export class Room<S> {
   data: RoomData<S>;
+  /** server_vaqti - Date.now() (ms). */
+  skew = 0;
   private alive = true;
   private ctrl: AbortController | null = null;
 
   private constructor(d: RoomData<S>) {
     this.data = d;
+    this.sync(d);
+  }
+
+  private sync(d: RoomData<S>): void {
+    if (typeof d.now === 'number') this.skew = d.now - Date.now();
+  }
+
+  /** Server bo'yicha hozirgi vaqt (ms). */
+  serverNow(): number {
+    return Date.now() + this.skew;
   }
 
   static get available(): boolean {
     return inTelegram;
   }
 
-  static async create<S>(game: string, state: S): Promise<Room<S> | null> {
-    const r = await call<RoomData<S>>('/api/room', { method: 'POST', body: JSON.stringify({ game, state }) });
+  /** clock — har tomonga vaqt (daqiqa); server hisoblaydi va vaqti tugaganni yutqazgan deb belgilaydi. */
+  static async create<S>(game: string, state: S, opts: { clock?: number } = {}): Promise<Room<S> | null> {
+    const r = await call<RoomData<S>>('/api/room', { method: 'POST', body: JSON.stringify({ game, state, clock: opts.clock }) });
     return r.data ? new Room(r.data) : null;
   }
 
@@ -78,6 +93,7 @@ export class Room<S> {
         if (!this.alive) return;
         if (r.data) {
           fails = 0;
+          this.sync(r.data);
           if (r.data.ver !== this.data.ver || r.data.status !== this.data.status) {
             this.data = r.data;
             cb(r.data);
@@ -100,6 +116,7 @@ export class Room<S> {
     });
     if (r.data) {
       this.data = r.data;
+      this.sync(r.data);
       return true;
     }
     return false;
@@ -110,6 +127,17 @@ export class Room<S> {
     const r = await call<RoomData<S>>('/api/room/resign', { method: 'POST', body: JSON.stringify({ id: this.data.id }) });
     if (r.data) {
       this.data = r.data;
+      return true;
+    }
+    return false;
+  }
+
+  /** Durang: offer — taklif, accept — qabul, decline — rad. */
+  async draw(act: 'offer' | 'accept' | 'decline'): Promise<boolean> {
+    const r = await call<RoomData<S>>('/api/room/draw', { method: 'POST', body: JSON.stringify({ id: this.data.id, act }) });
+    if (r.data) {
+      this.data = r.data;
+      this.sync(r.data);
       return true;
     }
     return false;
