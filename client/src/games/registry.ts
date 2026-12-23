@@ -111,4 +111,9 @@ export const GAMES: GameMeta[] = [
   },
 ];
 
-export const findGame = (id: string): GameMeta | undefined => GAMES.find((g) => g.id === id && !g.soon);
+/** Foydalanuvchilar yasagan o'yinlar: ?game=u_<id> (katalogda ko'rinmaydi). */
+const HIDDEN: GameMeta[] = [
+  { id: 'u', title: 'Gamebozor', tagline: '', icon: '🎮', accent: '#7b5cff', hidden: true, load: () => import('../ugc/player') },
+];
+
+export const findGame = (id: string): GameMeta | undefined => [...GAMES, ...HIDDEN].find((g) => g.id === id && !g.soon);

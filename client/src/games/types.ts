@@ -39,4 +39,6 @@ export interface GameMeta {
   summary?: () => string;
   /** Tez kunda — hali tayyor emas. */
   soon?: boolean;
+  /** Katalogda ko'rinmaydi (masalan foydalanuvchi o'yinlari o'yinchisi: ?game=u_<id>). */
+  hidden?: boolean;
 }

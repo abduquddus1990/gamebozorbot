@@ -9,6 +9,65 @@
 
 Ko'p o'yinlarda kunlik challenge va reyting bor. Natijalar Telegram akkauntingizga bog'lanadi.
 
+
+---
+
+## 🛠 O'yin yaratish (v3): Bepul / O'rta / Pro — faqat Telegram Stars
+
+Foydalanuvchi Mini App'da **Yaratish** bo'limiga kiradi va o'z o'yinini yasaydi. Daromad — faqat Stars.
+Reklama ulushini foydalanuvchilarga to'lash va akkaunt bozori **yo'q**.
+
+| Tarif | Narx | Qanday | Dvigatellar | Chegara |
+|---|---|---|---|---|
+| Bepul | 0⭐ | forma + 20 shablon, **AI yo'q** | Viktorina, Yuguruvchi, To'p-g'isht, Minora | 5 level / 10 savol, 3 faol o'yin, katta belgi |
+| O'rta | 129⭐ | tavsif → AI JSON (chek $0.15) | + Platformer, Xazina labirinti | 15 level / 30 savol, reyting, 2 tahrir / 7 kun |
+| Pro | 599⭐ | tavsif → AI JSON (chek $1.50) | + Sarguzasht (dialog, buyum, boss, 3 final) | 40 level, belgisiz, navbatsiz, 5 tahrir / 30 kun |
+
+Qo'shimchalar: tahrir 25⭐, katta tahrir 79⭐, +10 level 49⭐, belgini olish 49⭐, qahramonlar 49⭐, reyting 79⭐, TOP 50⭐/7 kun.
+Narx yoki limitni o'zgartirish — **faqat `server/app/tiers.py`** (Mini App o'zi serverdan oladi).
+
+**Nega "vibe-coder" limitni oshirib yubora olmaydi:** AI kod yozmaydi — faqat tayyor dvigatelning JSON sozlamasini
+to'ldiradi (`server/app/ugc_schema.py`); har bir javob validator va moderatsiyadan o'tadi; `max_tokens` chekdan
+hisoblanadi; kunlik/oylik AI limiti (`AI_DAILY_LIMIT`, `AI_MONTHLY_LIMIT`) tugasa generatsiya to'xtaydi va Stars qaytadi.
+
+### Yangilash (serverda bir marta)
+
+```bash
+cd ~/games-hub
+# 1) server/.env ga yangi qatorlar (namuna: server/.env.example): ANTHROPIC_API_KEY, ADMIN_IDS, AI_DAILY_LIMIT, ...
+nano server/.env
+# 2) kod, testlar, build, qayta ishga tushirish
+bash deploy/update.sh
+# 3) nginx: /api/ugc/ uchun kattaroq so'rov (bir marta)
+bash deploy/nginx-ugc.sh
+```
+
+Qo'lda qilinadiganlar:
+- **console.anthropic.com → Limits**: oylik limit $5 (keyin $30). Bu — kodga qo'shimcha ikkinchi himoya.
+- **Telegram Affiliate (15%)**: Telegram ilovasida botning profili → Edit (Tahrirlash) → Affiliate Program →
+  komissiya 15%, muddat — cheksiz. Hisob-kitobni Telegram o'zi qiladi.
+- **Zaxira kanali** (ixtiyoriy): yopiq kanal → botni admin qil → ID'sini `BACKUP_CHAT_ID` ga yoz.
+  Bo'sh qolsa, har kuni 03:00 dagi zaxira nusxa kuzatuv kanaliga (yoki adminlarga) boradi.
+
+### Admin buyruqlari (botda)
+
+| Buyruq | Nima qiladi |
+|---|---|
+| `/hisobot` | kunlik hisobot (+ o'yin yaratish: tushum, AI xarajati, marja, refund) — har kuni 09:00 da o'zi keladi |
+| `/ai` | bugungi/oylik AI xarajati va bonus byudjeti |
+| `/flag` · `/flag preview off` | funksiyalarni yoqish/o'chirish: generation, preview, pro, rewards, catalog, gifts, ads |
+| `/taqiq qosh <so'z> [uz_lat\|uz_kir\|ru]` · `/taqiq ochir <so'z>` · `/taqiq royxat` | taqiqlangan so'zlar (`*` — o'zak) |
+| `/buyurtma [raqam\|user_id]` | oxirgi buyurtmalar |
+| `/refund <raqam>` | Stars'ni qaytarish (o'yin yopiladi) |
+| `/kredit <user_id> <edit\|medium\|pro\|addon\|discount30> [soni]` | kredit berish |
+| `/golib <o'yin_id>` | "Hafta o'yini": Pro kredit (+ `gifts` yoqilgan bo'lsa — Telegram gift) |
+| `/yashir <o'yin_id>` | o'yinni butunlay yopish |
+| Katalog so'rovi | adminlarga ✅ / ❌ / 🗑 tugmalari bilan keladi |
+
+Foydalanuvchi buyruqlari: `/start`, `/lang`, `/terms`, `/privacy`, `/paysupport`.
+
+Testlar: `cd server && python -m tests.test_ugc` (haqiqiy AI va Telegram'siz).
+
 ---
 
 ## Dasturchilar uchun

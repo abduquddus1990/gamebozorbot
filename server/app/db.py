@@ -124,6 +124,9 @@ class DB:
         self.conn.row_factory = aiosqlite.Row
         await self.conn.executescript(SCHEMA)
         await self.conn.commit()
+        from .ugc_store import UgcStore
+
+        await UgcStore(self).migrate()
 
     async def close(self) -> None:
         if self.conn:
@@ -134,19 +137,29 @@ class DB:
         assert self.conn is not None
         return self.conn
 
-    async def upsert_user(self, user: dict) -> None:
+    async def upsert_user(self, user: dict) -> bool:
+        """Foydalanuvchini yozadi. Yangi bo'lsa True qaytaradi."""
         now = int(time.time())
-        await self.c.execute(
-            """INSERT INTO users(id, first_name, username, created_at, seen_at) VALUES(?,?,?,?,?)
-               ON CONFLICT(id) DO UPDATE SET first_name=excluded.first_name,
-               username=excluded.username, seen_at=excluded.seen_at""",
-            (int(user["id"]), (user.get("first_name") or "")[:64], (user.get("username") or "")[:64], now, now),
+        code = str(user.get("language_code") or "").lower()[:2]
+        lang = "ru" if code in ("ru", "uk", "be", "kk", "ky", "tg") else "uz"
+        cur = await self.c.execute(
+            """INSERT INTO users(id, first_name, username, created_at, seen_at, lang, is_premium) VALUES(?,?,?,?,?,?,?)
+               ON CONFLICT(id) DO NOTHING""",
+            (int(user["id"]), (user.get("first_name") or "")[:64], (user.get("username") or "")[:64], now, now, lang,
+             int(bool(user.get("is_premium")))),
         )
+        is_new = cur.rowcount == 1
+        if not is_new:
+            await self.c.execute(
+                "UPDATE users SET first_name = ?, username = ?, seen_at = ?, is_premium = ? WHERE id = ?",
+                ((user.get("first_name") or "")[:64], (user.get("username") or "")[:64], now, int(bool(user.get("is_premium"))), int(user["id"])),
+            )
         await self.c.execute(
             "INSERT INTO activity(day, user_id) VALUES(?,?) ON CONFLICT(day, user_id) DO UPDATE SET hits = hits + 1",
             (day_of(now), int(user["id"])),
         )
         await self.c.commit()
+        return is_new
 
     async def record_play(self, game: str, uid: int) -> None:
         await self.c.execute(
@@ -225,6 +238,18 @@ class DB:
             "games": [dict(r) for r in games],
             "errors": await one("SELECT COUNT(*) FROM client_errors WHERE ts >= ? AND ts < ?", start, end),
             "week": week,
+            "ugc": {
+                "games_free": await one("SELECT COUNT(*) FROM ugc_games WHERE tier = 'free' AND created_at >= ? AND created_at < ?", start, end),
+                "games_paid": await one("SELECT COUNT(*) FROM ugc_games WHERE tier != 'free' AND created_at >= ? AND created_at < ?", start, end),
+                "previews": await one("SELECT COUNT(*) FROM previews WHERE created_at >= ? AND created_at < ?", start, end),
+                "paid_orders": await one("SELECT COUNT(*) FROM orders WHERE charge_id != '' AND created_at >= ? AND created_at < ?", start, end),
+                "stars": await one("SELECT COALESCE(SUM(stars),0) FROM orders WHERE charge_id != '' AND status != 'refunded' AND created_at >= ? AND created_at < ?", start, end),
+                "refunds": await one("SELECT COUNT(*) FROM orders WHERE status = 'refunded' AND updated_at >= ? AND updated_at < ?", start, end),
+                "failed": await one("SELECT COUNT(*) FROM orders WHERE status = 'failed' AND updated_at >= ? AND updated_at < ?", start, end),
+                "ai_cost": float((await (await self.c.execute("SELECT COALESCE(SUM(cost),0) FROM ai_usage WHERE ts >= ? AND ts < ?", (start, end))).fetchone())[0]),
+                "pending_review": await one("SELECT COUNT(*) FROM ugc_games WHERE catalog IN ('pending','review') AND status = 'live'"),
+                "credits_given": await one("SELECT COUNT(*) FROM credits WHERE created_at >= ? AND created_at < ?", start, end),
+            },
         }
 
     # ------------------------------------------------------------------ natijalar

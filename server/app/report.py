@@ -83,6 +83,22 @@ def format_report(r: dict, title: str = "Kunlik hisobot") -> str:
     spark = "".join(SPARK[min(7, round(v / top * 7))] for v in vals)
     lines += ["", f"📈 7 kun: <code>{spark}</code>  {' · '.join(str(v) for v in vals)}"]
     lines.append(f"⚠️ Mini App xatolari: <b>{r['errors']}</b>" + (" — /errors" if r["errors"] else " ✅"))
+    u = r.get("ugc")
+    if u:
+        net = u["stars"] * 0.013
+        conv = f"{u['paid_orders'] / u['previews'] * 100:.0f}%" if u["previews"] else "—"
+        lines += [
+            "",
+            "<b>🛠 O'yin yaratish</b>",
+            f"Yangi o'yinlar: bepul {u['games_free']} · pullik {u['games_paid']}",
+            f"Preview: {u['previews']} · to'lovlar: {u['paid_orders']} (preview→to'lov ≈ {conv})",
+            f"⭐ Tushum: <b>{_n(u['stars'])}</b> (~${net:.2f} sof)",
+            f"🤖 AI xarajati: <b>${u['ai_cost']:.3f}</b> · marja ~${net - u['ai_cost']:.2f}",
+            f"↩️ Refund: {u['refunds']} · ❌ xato (kredit/tahrir): {u['failed']}",
+            f"🎁 Berilgan bonuslar: {u['credits_given']}",
+        ]
+        if u["pending_review"]:
+            lines.append(f"🕐 Katalog navbatida: <b>{u['pending_review']}</b> ta o'yin")
     return "\n".join(lines)
 
 
@@ -109,3 +125,47 @@ async def report_loop(bot: Bot, cfg: Config, db: DB) -> None:
         except Exception:
             log.exception("Kunlik hisobot xatosi")
             await asyncio.sleep(600)
+
+
+BACKUP_HOUR = 3  # Toshkent vaqti bilan har kuni 03:00 — bazaning zaxira nusxasi
+
+
+async def make_backup(cfg: Config, db: DB) -> Path:
+    """SQLite'ning izchil nusxasi (VACUUM INTO) — ishlab turgan bazadan xavfsiz."""
+    out = cfg.db_path.parent / "backup.db"
+    out.unlink(missing_ok=True)
+    await db.c.execute(f"VACUUM INTO '{out.as_posix()}'")
+    return out
+
+
+async def backup_loop(bot: Bot, cfg: Config, db: DB) -> None:
+    from aiogram.types import FSInputFile
+
+    from .api import TASHKENT
+
+    while True:
+        try:
+            now = datetime.now(TASHKENT)
+            today = now.strftime("%Y-%m-%d")
+            if now.hour >= BACKUP_HOUR and await db.get_setting("last_backup") != today:
+                path = await make_backup(cfg, db)
+                chat = cfg.backup_chat_id or await db.get_setting("alert_chat")
+                targets = [int(chat)] if chat else list(cfg.admin_ids)
+                for tgt in targets:
+                    try:
+                        await bot.send_document(tgt, FSInputFile(path, filename=f"gamehub-{today}.db"),
+                                                caption=f"💾 Zaxira nusxa · {today}", disable_notification=True)
+                        break
+                    except Exception as e:
+                        log.warning("Zaxira yuborilmadi (%s): %s", tgt, e)
+                path.unlink(missing_ok=True)
+                await db.set_setting("last_backup", today)
+            nxt = now.replace(hour=BACKUP_HOUR, minute=5, second=0, microsecond=0)
+            if nxt <= now:
+                nxt += timedelta(days=1)
+            await asyncio.sleep(min(3600, (nxt - now).total_seconds()))
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            log.exception("Zaxira xatosi")
+            await asyncio.sleep(1800)

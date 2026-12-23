@@ -48,7 +48,7 @@ async def cors_mw(request: web.Request, handler):
 @web.middleware
 async def auth_mw(request: web.Request, handler):
     # /api/log — imzosiz ham qabul qilinadi: xato aynan Telegram ma'lumotlari yuklanmay qolganda ham bo'lishi mumkin
-    if not request.path.startswith("/api/") or request.path in ("/api/health", "/api/log"):
+    if not request.path.startswith("/api/") or request.path in ("/api/health", "/api/log", "/api/ugc/legal"):
         return await handler(request)
     cfg = request.app[CFG_KEY]
     init_data = request.headers.get("X-Telegram-Init-Data", "")
@@ -60,7 +60,12 @@ async def auth_mw(request: web.Request, handler):
         except AuthError as e:
             return web.json_response({"error": "unauthorized", "detail": str(e)}, status=401)
     request["user"] = user
-    await request.app[DB_KEY].upsert_user(user)
+    if await request.app[DB_KEY].upsert_user(user):
+        from .ugc_api import SVC_KEY
+
+        svc = request.app.get(SVC_KEY)
+        if svc:
+            await svc.rewards.on_new_user(int(user["id"]))
     return await handler(request)
 
 
@@ -181,7 +186,7 @@ async def get_me(request: web.Request) -> web.Response:
 # ---------------------------------------------------------------------- ilova
 
 
-def create_app(cfg: Config, db: DB) -> web.Application:
+def create_app(cfg: Config, db: DB, svc=None) -> web.Application:
     app = web.Application(middlewares=[cors_mw, auth_mw], client_max_size=96 * 1024)
     app[CFG_KEY] = cfg
     app[DB_KEY] = db
@@ -194,6 +199,11 @@ def create_app(cfg: Config, db: DB) -> web.Application:
     from .rooms import setup_rooms
 
     setup_rooms(app)
+
+    from .ugc import Services
+    from .ugc_api import setup_ugc
+
+    setup_ugc(app, svc or Services(cfg, db))
 
     # Lokal sinov: statik fayllarni ham shu server beradi (serverda buni nginx qiladi)
     if cfg.static_dir:

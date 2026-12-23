@@ -36,6 +36,7 @@ interface TgWebApp {
   setBackgroundColor?(c: string): void;
   setBottomBarColor?(c: string): void;
   openTelegramLink?(url: string): void;
+  openInvoice?(url: string, cb?: (status: 'paid' | 'cancelled' | 'failed' | 'pending') => void): void;
   onEvent(ev: string, cb: () => void): void;
   HapticFeedback?: TgHaptic;
   CloudStorage?: TgCloudStorage;
@@ -175,6 +176,21 @@ export const telegram = {
   openLink(url: string): void {
     if (tg?.openTelegramLink && url.startsWith('https://t.me/')) tg.openTelegramLink(url);
     else window.open(url, '_blank');
+  },
+
+  /** Telegram Stars to'lov oynasi. Natija: paid | cancelled | failed | pending. */
+  openInvoice(url: string): Promise<string> {
+    return new Promise((resolve) => {
+      if (!tg?.openInvoice || !atLeast('6.1')) {
+        resolve('unsupported');
+        return;
+      }
+      try {
+        tg.openInvoice(url, (status) => resolve(status));
+      } catch {
+        resolve('failed');
+      }
+    });
   },
 
   share(url: string, text: string): void {

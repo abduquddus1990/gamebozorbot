@@ -1,0 +1,49 @@
+name: Video zavod
+on:
+  schedule:
+    # UTC. GitHub ko'pincha kechiktiradi, shuning uchun 80 daqiqa oldin boshlanadi,
+    # video tayyor bo'lgach aniq 05:30 / 19:30 (Toshkent) ni kutadi.
+    - cron: '10 23 * * *' # 04:10 -> 05:30
+    - cron: '10 13 * * *' # 18:10 -> 19:30
+  workflow_dispatch:
+    inputs:
+      oyin:
+        description: "O'yin (bo'sh = navbatdagisi)"
+        type: choice
+        options: ['', ball, minora, qizil, davlat, xazina]
+      uslub:
+        description: 'Chaqiriq uslubi'
+        type: choice
+        options: ['', gisht, izoh, naqsh]
+concurrency:
+  group: video
+permissions:
+  contents: read
+jobs:
+  video:
+    runs-on: ubuntu-latest
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm ci --no-audit --no-fund
+        working-directory: client
+      - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
+        working-directory: videozavod
+      - run: sudo apt-get install -y -q ffmpeg fonts-noto-color-emoji
+      - name: Yasash va yuborish
+        working-directory: videozavod
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+          CRON: ${{ github.event.schedule }}
+          OYIN: ${{ inputs.oyin }}
+          USLUB: ${{ inputs.uslub }}
+        run: |
+          A=(--yubor)
+          [ "$CRON" = "10 23 * * *" ] && A+=(--vaqt=05:30)
+          [ "$CRON" = "10 13 * * *" ] && A+=(--vaqt=19:30)
+          [ -n "$OYIN" ] && A+=("--oyin=$OYIN")
+          [ -n "$USLUB" ] && A+=("--uslub=$USLUB")
+          node yasash.mjs "${A[@]}"

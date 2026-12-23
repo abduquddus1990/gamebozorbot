@@ -18,27 +18,35 @@ async def main() -> None:
     db = DB(config.db_path)
     await db.open()
 
-    app = create_app(config, db)
+    from app.ugc import Services
+
+    svc = Services(config, db)
+    await svc.load_blocklist()
+    await svc.recover()
+    app = create_app(config, db, svc)
     runner = web.AppRunner(app, access_log=None)
     await runner.setup()
     await web.TCPSite(runner, config.api_host, config.api_port).start()
     log.info("API: http://%s:%s", config.api_host, config.api_port)
+    svc.start_workers()  # AI navbati (bot bo'lmasa ham — lokal sinov)
 
     try:
         if config.bot_token and config.webapp_url:
             from app.bot import build
 
-            bot, dp = build(config, db)
+            bot, dp = build(config, db, svc)
             from app.rooms import HUB_KEY
             from app.bot import room_notifier
 
             app[HUB_KEY].notify = room_notifier(bot, config)
+            svc.bot = bot
             log.info("Bot ishga tushdi")
             await dp.start_polling(bot, handle_signals=False, allowed_updates=dp.resolve_used_update_types())
         else:
             log.warning("BOT_TOKEN yoki WEBAPP_URL yo'q — faqat API ishlayapti (lokal sinov rejimi)")
             await asyncio.Event().wait()
     finally:
+        await svc.stop_workers()
         await runner.cleanup()
         await db.close()
 
