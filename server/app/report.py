@@ -131,10 +131,23 @@ BACKUP_HOUR = 3  # Toshkent vaqti bilan har kuni 03:00 — bazaning zaxira nusxa
 
 
 async def make_backup(cfg: Config, db: DB) -> Path:
-    """SQLite'ning izchil nusxasi (VACUUM INTO) — ishlab turgan bazadan xavfsiz."""
+    """SQLite'ning izchil nusxasi (backup API, alohida ulanish) — ishlab turgan bazadan xavfsiz.
+    VACUUM INTO bot ulanishida ochiq so'rov bo'lsa "SQL statements in progress" bilan yiqiladi."""
+    import sqlite3
+
     out = cfg.db_path.parent / "backup.db"
     out.unlink(missing_ok=True)
-    await db.c.execute(f"VACUUM INTO '{out.as_posix()}'")
+
+    def copy() -> None:
+        src = sqlite3.connect(cfg.db_path, timeout=30)
+        dst = sqlite3.connect(out)
+        try:
+            src.backup(dst)
+        finally:
+            dst.close()
+            src.close()
+
+    await asyncio.to_thread(copy)
     return out
 
 
