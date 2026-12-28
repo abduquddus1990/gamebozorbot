@@ -1,6 +1,7 @@
 /* Video yasash va kanalga yuborish.
    node yasash.mjs                      — navbatdagi video, videozavod/chiqish/ ga saqlanadi
-   node yasash.mjs --yubor --vaqt=05:30 — shu vaqtni kutib, kanalga yuboradi (GitHub Actions)
+   node yasash.mjs --til=ru             — shu tildagi video (bo'lmasa: Toshkentda 12:00 gacha ru, keyin uz)
+   node yasash.mjs --yubor --til=uz     — shu tilning vaqtini (sozlama.mjs) kutib, kanalga yuboradi (GitHub Actions)
    --oyin=ball --raqam=3 --uslub=izoh   — qo'lda tanlash;  --kadr=1,16,19 — faqat rasmlar */
 import { spawn } from 'node:child_process';
 import { once } from 'node:events';
@@ -20,20 +21,29 @@ const FPS = 30;
 
 // ---------------------------------------------------------------- qaysi video
 const tosh = new Date(Date.now() + 5 * 3600e3);
-const kech = arg.vaqt ? arg.vaqt === SOZ.VAQTLAR.kech : tosh.getUTCHours() >= 12;
-const kun = Math.floor(tosh.getTime() / 864e5) - 20810; // 2026-12-23 dan beri
-const tartib = kun * 2 + (kech ? 1 : 0);
-const oyin = arg.oyin || SOZ.NAVBAT[tartib % SOZ.NAVBAT.length];
-if (!SOZ.OYINLAR[oyin]) throw new Error(`Bunday o'yin yo'q: ${oyin}. Bor: ${Object.keys(SOZ.OYINLAR).join(', ')}`);
+const til = arg.til || (tosh.getUTCHours() < 12 ? 'ru' : 'uz');
+const T = SOZ.TILLAR[til];
+if (!T) throw new Error(`Bunday til yo'q: ${til}. Bor: ${Object.keys(SOZ.TILLAR).join(', ')}`);
+const VAQT = arg.vaqt === true ? T.vaqt : arg.vaqt; // --vaqt yoki --vaqt=HH:MM
+const sekund = (d) => d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
+const vaqtSek = VAQT ? VAQT.split(':').reduce((a, x, i) => a + Number(x) * (i ? 60 : 3600), 0) : 0;
+// 23:30 da boshlangan ertalabki video ertangi kunga tegishli (navbat kun bo'yicha)
+const ertaga = VAQT && vaqtSek - sekund(tosh) < -12 * 3600 ? 1 : 0;
+const kun = Math.floor(tosh.getTime() / 864e5) + ertaga - 20810; // 2026-12-23 dan beri; har tilda kuniga 1 video
+const NAV = T.navbat;
+const oyin = arg.oyin || NAV[kun % NAV.length];
+if (!T.oyinlar[oyin]) throw new Error(`Bunday o'yin yo'q: ${oyin}. Bor: ${Object.keys(T.oyinlar).join(', ')}`);
 // shu o'yinning nechanchi videosi: daraja shundan olinadi, takrorlanmaydi
-let nth = 0;
-const per = SOZ.NAVBAT.filter((x) => x === oyin).length;
-nth = Math.floor(tartib / SOZ.NAVBAT.length) * per + SOZ.NAVBAT.slice(0, tartib % SOZ.NAVBAT.length).filter((x) => x === oyin).length;
+const per = NAV.filter((x) => x === oyin).length || 1;
+let nth = Math.floor(kun / NAV.length) * per + NAV.slice(0, kun % NAV.length).filter((x) => x === oyin).length;
 if (arg.raqam !== undefined) nth = Number(arg.raqam);
-const uslub = arg.uslub || SOZ.USLUBLAR[(tartib + Math.floor(tartib / SOZ.USLUBLAR.length)) % SOZ.USLUBLAR.length];
-const O = SOZ.OYINLAR[oyin];
+const tilNo = Object.keys(SOZ.TILLAR).indexOf(til);
+const uslub = arg.uslub || SOZ.USLUBLAR[(kun + tilNo + Math.floor(kun / SOZ.USLUBLAR.length)) % SOZ.USLUBLAR.length];
+const O = T.oyinlar[oyin];
 const ilgak = O.ilgak[nth % O.ilgak.length];
-console.log(`🎬 ${O.nom} · ${nth}-video · uslub: ${uslub}`);
+const CHAQIRIQ = { boshlanish: SOZ.CHAQIRIQ_BOSHLANISHI, ...T.chaqiriq };
+const OVOZ = join(HERE, T.ovoz);
+console.log(`🎬 [${til}] ${O.nom} · ${nth}-video · uslub: ${uslub}`);
 
 // ---------------------------------------------------------------- o'yin kodiga faqat video uchun tuzatishlar (fayllar o'zgarmaydi)
 const PATCH = [
@@ -92,7 +102,7 @@ async function yasa() {
     const errs = [];
     page.on('pageerror', (e) => errs.push(e.message));
     await page.route((u) => u.hostname !== '127.0.0.1' || u.pathname.startsWith('/api'), (r) => r.abort());
-    await page.addInitScript(`window.__SOZ=${JSON.stringify({ CHAQIRIQ: SOZ.CHAQIRIQ, BOT: SOZ.BOT })};window.__FONT=${JSON.stringify(FONT)};`);
+    await page.addInitScript(`window.__SOZ=${JSON.stringify({ CHAQIRIQ, BOT: SOZ.BOT, MIN: SOZ.ENG_KAMI[oyin] ?? 0 })};window.__FONT=${JSON.stringify(FONT)};`);
     await page.addInitScript({ path: join(HERE, 'sahifa.js') });
     const id = oyin;
     await page.goto(`${url}/?game=${id}`, { waitUntil: 'load' });
@@ -113,7 +123,7 @@ async function yasa() {
 
     const cdp = await page.context().newCDPSession(page);
     const shot = async () => Buffer.from((await cdp.send('Page.captureScreenshot', { format: 'jpeg', quality: 92, clip: { x: 0, y: 0, width: 360, height: 640, scale: 3 } })).data, 'base64');
-    const name = `${oyin}-${nth}-${uslub}`;
+    const name = `${til}-${oyin}-${nth}-${uslub}`;
 
     if (arg.kadr) {
       const at = String(arg.kadr).split(',').map(Number);
@@ -141,8 +151,13 @@ async function yasa() {
     const pcm = join(OUT, name + '.pcm');
     writeFileSync(pcm, Buffer.from(await page.evaluate((s) => window.__vz.wav(s), n / FPS), 'base64'));
     const file = join(OUT, name + '.mp4');
-    const mux = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', pcm,
-      '-c:v', 'copy', '-af', 'loudnorm=I=-15:TP=-1.5', '-ar', '44100', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file], { stdio: 'inherit' });
+    // ovoz CHAQIRIQ_BOSHLANISHI soniyasidan; u gapirganda o'yin tovushlari pasayadi
+    const ms = Math.round(CHAQIRIQ.boshlanish * 1000);
+    const fx = `[2:a]aresample=44100,aformat=channel_layouts=stereo,adelay=${ms}:all=1,apad,asplit[v1][v2];` +
+      '[1:a][v1]sidechaincompress=threshold=0.02:ratio=10:attack=15:release=350[o];' +
+      '[o][v2]amix=inputs=2:duration=first:normalize=0,loudnorm=I=-15:TP=-1.5,aresample=44100[a]';
+    const mux = spawn('ffmpeg', ['-y', '-loglevel', 'error', '-i', tmp, '-f', 's16le', '-ar', '44100', '-ac', '2', '-i', pcm, '-i', OVOZ,
+      '-filter_complex', fx, '-map', '0:v', '-map', '[a]', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '160k', '-shortest', '-movflags', '+faststart', file], { stdio: 'inherit' });
     if ((await once(mux, 'close'))[0] !== 0) throw new Error('ffmpeg ovoz xatosi');
     if (errs.length) console.log('Sahifa ogohlantirishlari:', errs.join(' | '));
     console.log(`✅ ${file} · ${(n / FPS).toFixed(1)} s`);
@@ -161,7 +176,9 @@ async function tg(method, form) {
     try {
       r = await (await fetch(`${TG}/bot${process.env.BOT_TOKEN}/${method}`, { method: 'POST', body: form() })).json();
     } catch (e) {
-      r = { ok: false, description: 'tarmoq xatosi' }; // e ichida token bo'lishi mumkin, chiqarilmaydi
+      // e.message ichida URL (token) bo'lishi mumkin — faqat sabab kodi chiqariladi
+      r = { ok: false, description: `tarmoq xatosi (${e.cause?.code || e.cause?.name || e.name})` };
+      console.log(`  ${method}: ${r.description}, qayta urinaman…`);
       if (method === 'sendVideo') throw new Error('sendVideo: tarmoq uzildi. Takror yuborilmadi (ikki marta tushmasin), kanalni tekshir.');
     }
     if (r.ok) return r.result;
@@ -184,18 +201,17 @@ if (arg.yubor) {
 }
 const v = await yasa();
 if (v && arg.yubor) {
-  if (arg.vaqt) {
-    const [h, m] = arg.vaqt.split(':').map(Number);
-    const t = new Date(Date.now() + 5 * 3600e3);
-    const wait = (h * 60 + m) * 60 - (t.getUTCHours() * 3600 + t.getUTCMinutes() * 60 + t.getUTCSeconds());
-    if (wait > 0 && wait < 2 * 3600) {
-      console.log(`⏳ ${arg.vaqt} gacha ${Math.round(wait / 60)} daqiqa kutyapman`);
+  if (VAQT) {
+    let wait = vaqtSek - sekund(new Date(Date.now() + 5 * 3600e3));
+    if (wait < -12 * 3600) wait += 24 * 3600; // 23:30 da boshlandi, 06:00 ertaga
+    if (wait > 0 && wait < 7 * 3600) {
+      console.log(`⏳ ${VAQT} gacha ${Math.round(wait / 60)} daqiqa kutyapman`);
       await new Promise((r) => setTimeout(r, wait * 1000));
-    }
+    } else if (wait < -15 * 60) console.log(`⚠️ ${VAQT} dan ${Math.round(-wait / 60)} daqiqa kechikdi (GitHub kech boshladi)`);
   }
-  const tavsif = `${O.tavsif}\n\nO‘zing shunday o‘yin qurmoqchimisan?\n👉 Telegram: ${SOZ.BOT}\n💬 Yoki izohda “${SOZ.CHAQIRIQ.kalit}” deb yoz, qo‘llanmani yuboraman.\n\n${SOZ.UMUMIY_TEG} ${O.teg}`;
+  const tavsif = T.matn(O);
   const blob = new Blob([readFileSync(v.file)], { type: 'video/mp4' });
-  await tg('sendVideo', fd({ chat_id: SOZ.KANAL, video: [blob, `gamebozor-${oyin}-${nth}.mp4`], width: 1080, height: 1920, duration: v.sec, supports_streaming: true, caption: `🎬 ${O.nom} · ${v.sec} s · uslub: ${uslub}` }));
+  await tg('sendVideo', fd({ chat_id: SOZ.KANAL, video: [blob, `gamebozor-${til}-${oyin}-${nth}.mp4`], width: 1080, height: 1920, duration: v.sec, supports_streaming: true, caption: `🎬 ${til.toUpperCase()} · ${O.nom} · ${v.sec} s · uslub: ${uslub}` }));
   await tg('sendMessage', fd({ chat_id: SOZ.KANAL, text: tavsif, link_preview_options: '{"is_disabled":true}' })); // alohida: nusxalash oson
   console.log(`📤 ${SOZ.KANAL} ga yuborildi`);
 }

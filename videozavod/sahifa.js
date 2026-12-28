@@ -28,7 +28,7 @@
   // ------------------------------------------------ ovoz: hammasi OfflineAudioContext'ga yoziladi
   let ac = null;
   let audio0 = 0; // yozuv boshlangan payt (ms)
-  const MAXS = 75;
+  const MAXS = 100;
   function FakeAC() {
     if (ac) return ac;
     ac = new OfflineAudioContext(2, 44100 * MAXS, 44100);
@@ -78,27 +78,48 @@
   const ctaEnd = () => cta().boshlanish + cta().savol_davomi + cta().javob_davomi;
 
   G.ball = {
-    async start(n) {
+    def(n) {
       const names = ['heart', 'naqsh', 'diamond', 'rings', 'waves', 'pyramid', 'checker', 'clouds', 'columns'];
       const pal = [['#22d3ee', '#ff4f8b'], ['#ffd23f', '#3b6cff'], ['#7cf27c', '#ff7a2f'], ['#ff5d5d', '#5de1ff'], ['#b26bff', '#ffd23f']];
-      const def = {
+      return {
         id: n + 1, name: 'Ball ×3', pattern: names[n % names.length], seed: 1000 + n * 7919, palette: pal[n % pal.length],
         hp2: 0, hp3: 0, walls: [], speed: 360, paddleW: 96, par: 100,
       };
-      await window.__app.startLevel(def);
+    },
+    async start(n) {
+      this.n = n;
+      this.k = 0;
+      this.at = 0; // shu daraja boshlangan payt
+      await window.__app.startLevel(this.def(n));
     },
     ready: () => !!window.__game,
     tick(t) {
+      if (this.loading) return false;
       const g = window.__game;
-      if (t > 0.5) g.autopilot = true;
-      if (t > 3 && !this.gift) this.gift = g.apply(0) ?? true; // 3-soniyada +3: portlash boshlanadi
-      // chaqiriqqacha sokin, undan keyin to'plar portlab ko'payadi — kulminatsiya oxirida
-      g.balls.setCap(t < ctaEnd() - 0.5 ? 9 : 260);
+      const min = window.__SOZ.MIN || 0;
+      // chaqiriqqacha sokin; portlash (to'plar ko'payib ketadi) — faqat oxirida, kulminatsiya
+      const boom = Math.max(min - 9, ctaEnd() - 0.5);
+      if (g.state === 'ended') {
+        if (t >= boom) return true; // portlashdan keyin tugadi — video shu bilan tugaydi
+        // portlashgacha tugab qoldi — keyingi naqsh bilan davom etamiz
+        this.loading = true;
+        this.k++;
+        this.gift = false;
+        window.__app.startLevel(this.def(this.n + this.k * 4)).then(() => {
+          this.loading = false;
+          this.at = t;
+        });
+        return false;
+      }
+      const u = t - this.at;
+      if (u > 0.5) g.autopilot = true;
+      if (u > 3 && !this.gift) this.gift = g.apply(0) ?? true; // +3: portlash boshlanadi
+      g.balls.setCap(t < boom ? 9 : 260);
       const best = document.querySelector('#h-balls');
       if (best) best.style.fontSize = '17px';
-      return g.state === 'ended';
+      return false;
     },
-    tail: 2.2, max: 55,
+    tail: 2.2, max: 80,
   };
 
   G.minora = {
@@ -125,7 +146,7 @@
   };
 
   G.qizil = {
-    // bot darajani oldindan "xayolida" o'tadi, keyin o'sha tugmalar o'yinda qayta bosiladi
+    // bot darajalarni oldindan "xayolida" o'tadi, keyin o'sha tugmalar o'yinda qayta bosiladi
     async start(n) {
       const { LEVELS } = await import('/src/games/qizil-top/levels.ts');
       const { World } = await import('/src/games/qizil-top/world.ts');
@@ -136,19 +157,41 @@
         rec.push(inp);
         return orig.call(this, dt, inp);
       };
-      const mos = []; // yozuv chiqib ulguradigan va bot toza o'tadigan darajalar
-      LEVELS.forEach((lvl, i) => {
+      const runs = LEVELS.map((lvl, i) => {
         rec = [];
-        const r = playLevel(lvl, 58);
-        if (r.won && r.time > ctaEnd() + 2 && r.deaths <= 1) mos.push([i, rec]);
+        const r = playLevel(lvl, 90);
+        return { i, ok: r.won && r.deaths <= 1, time: r.time, keys: rec };
       });
-      if (!mos.length) throw new Error('Qizil To‘p: mos daraja topilmadi');
-      const [idx, keys] = mos[n % mos.length];
       World.prototype.step = orig;
-      this.rec = keys;
-      this.i = 0;
+      // ketma-ket toza o'tilgan darajalar zanjiri; birinchisi chaqiriq tugagach yutiladi
+      const need = Math.max(window.__SOZ.MIN || 0, ctaEnd() + 2);
+      const chains = [];
+      for (let i = 0; i < runs.length; i++) {
+        if (!runs[i].ok || runs[i].time < ctaEnd() + 1) continue;
+        let sum = 0;
+        const c = [];
+        for (let j = i; j < runs.length && runs[j].ok; j++) {
+          c.push(runs[j]);
+          sum += runs[j].time + 2.2; // + "Daraja o'tildi" oynasi
+          if (sum >= need) {
+            chains.push(c);
+            break;
+          }
+        }
+      }
+      if (!chains.length) throw new Error('Qizil To‘p: mos darajalar topilmadi');
+      this.orig = orig;
+      this.chain = chains[n % chains.length];
+      this.k = 0;
+      this.play();
+    },
+    play() {
       const self = this;
-      window.__app.start(idx);
+      const orig = this.orig;
+      this.rec = this.chain[this.k].keys;
+      this.i = 0;
+      this.wonAt = 0;
+      window.__app.start(this.chain[this.k].i);
       const w = window.__qt;
       w.lives = 9;
       w.step = function (dt) {
@@ -157,16 +200,26 @@
       };
     },
     ready: () => !!window.__qt,
-    tick() {
+    tick(t) {
+      if (window.__qt.state === 'won') {
+        if (this.k >= this.chain.length - 1) return true;
+        if (!this.wonAt) this.wonAt = t;
+        // "Daraja o'tildi!" oynasi bir zum ko'rinsin, keyin keyingi daraja
+        if ((document.querySelector('[data-act=next]') && t - this.wonAt > 1.9) || t - this.wonAt > 4) {
+          this.k++;
+          this.play();
+        }
+        return false;
+      }
       const inp = this.rec[this.i] ?? {};
       // telefon tugmalari ham bosilgandek ko'rinsin
       document.querySelectorAll('.qt-key').forEach((k) => {
         const n = k.querySelector('b').textContent;
         k.classList.toggle('down', (n === '4' && inp.left) || (n === '6' && inp.right) || (n === '2' && inp.jump));
       });
-      return window.__qt.state === 'won';
+      return false;
     },
-    tail: 1.6, max: 62,
+    tail: 1.6, max: 90,
   };
 
   G.davlat = {
@@ -491,7 +544,7 @@
     /** Bitta kadr. true — video tugadi. */
     frame(ms) {
       const t = (now - rec0) / 1000;
-      if (!endAt && (game.tick(t) || t > game.max)) endAt = Math.max(t + game.tail, ctaEnd() + 1);
+      if (!endAt && (game.tick(t) || t > game.max)) endAt = Math.max(t + game.tail, ctaEnd() + 1, window.__SOZ.MIN || 0);
       step(ms);
       overlay(t);
       return endAt > 0 && t >= endAt;

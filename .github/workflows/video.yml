@@ -1,12 +1,16 @@
 name: Video zavod
 on:
   schedule:
-    # UTC. GitHub ko'pincha kechiktiradi, shuning uchun 80 daqiqa oldin boshlanadi,
-    # video tayyor bo'lgach aniq 05:30 / 19:30 (Toshkent) ni kutadi.
-    - cron: '10 23 * * *' # 04:10 -> 05:30
-    - cron: '10 13 * * *' # 18:10 -> 19:30
+    # UTC. GitHub jadvalni 3–6 soatga kechiktiryapti, shuning uchun 6.5 soat oldin boshlanadi;
+    # video tayyor bo'lgach aniq vaqtni (sozlama.mjs → TILLAR.*.vaqt) kutib, keyin yuboradi.
+    - cron: '30 18 * * *' # 23:30 Toshkent -> 06:00 rus
+    - cron: '30 7 * * *' # 12:30 Toshkent -> 19:00 o'zbek
   workflow_dispatch:
     inputs:
+      til:
+        description: 'Til'
+        type: choice
+        options: [ru, uz]
       oyin:
         description: "O'yin (bo'sh = navbatdagisi)"
         type: choice
@@ -15,17 +19,21 @@ on:
         description: 'Chaqiriq uslubi'
         type: choice
         options: ['', gisht, izoh, naqsh]
+      kut:
+        description: "Shu tilning vaqtini kutsinmi? (yo'q = darhol yuboradi)"
+        type: boolean
+        default: false
 concurrency:
-  group: video
+  group: video-${{ github.event.schedule || inputs.til }}
 permissions:
   contents: read
 jobs:
   video:
     runs-on: ubuntu-latest
-    timeout-minutes: 150
+    timeout-minutes: 355
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
       - run: npm ci --no-audit --no-fund
@@ -38,12 +46,16 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
           CRON: ${{ github.event.schedule }}
+          TIL: ${{ inputs.til }}
           OYIN: ${{ inputs.oyin }}
           USLUB: ${{ inputs.uslub }}
+          KUT: ${{ inputs.kut }}
         run: |
           A=(--yubor)
-          [ "$CRON" = "10 23 * * *" ] && A+=(--vaqt=05:30)
-          [ "$CRON" = "10 13 * * *" ] && A+=(--vaqt=19:30)
+          [ "$CRON" = "30 18 * * *" ] && A+=(--til=ru --vaqt)
+          [ "$CRON" = "30 7 * * *" ] && A+=(--til=uz --vaqt)
+          [ -n "$TIL" ] && A+=("--til=$TIL")
+          [ "$KUT" = "true" ] && A+=(--vaqt)
           [ -n "$OYIN" ] && A+=("--oyin=$OYIN")
           [ -n "$USLUB" ] && A+=("--uslub=$USLUB")
           node yasash.mjs "${A[@]}"
