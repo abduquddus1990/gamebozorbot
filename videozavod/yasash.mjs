@@ -2,8 +2,12 @@
    node yasash.mjs                      — navbatdagi video, videozavod/chiqish/ ga saqlanadi
    node yasash.mjs --til=ru             — shu tildagi video (bo'lmasa: Toshkentda 12:00 gacha ru, keyin uz)
    node yasash.mjs --yubor --til=uz     — shu tilning vaqtini (sozlama.mjs) kutib, kanalga yuboradi (GitHub Actions)
+   node yasash.mjs --server=https://oyinmarkaz.duckdns.org --til=ru
+                                        — serverga yuklaydi, kanalga server o'zi aniq vaqtda joylaydi (GitHub Actions)
+                                          --darhol bilan: server vaqtni kutmay darhol joylaydi
    --oyin=ball --raqam=3 --uslub=izoh   — qo'lda tanlash;  --kadr=1,16,19 — faqat rasmlar */
 import { spawn } from 'node:child_process';
+import { createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -24,11 +28,14 @@ const tosh = new Date(Date.now() + 5 * 3600e3);
 const til = arg.til || (tosh.getUTCHours() < 12 ? 'ru' : 'uz');
 const T = SOZ.TILLAR[til];
 if (!T) throw new Error(`Bunday til yo'q: ${til}. Bor: ${Object.keys(SOZ.TILLAR).join(', ')}`);
-const VAQT = arg.vaqt === true ? T.vaqt : arg.vaqt; // --vaqt yoki --vaqt=HH:MM
+const SERVER = arg.server ? String(arg.server).replace(/\/+$/, '') : '';
+// --vaqt yoki --vaqt=HH:MM; server rejimida navbat kuni har doim shu tilning vaqti bo'yicha
+const VAQT = arg.vaqt === true || (SERVER && !arg.vaqt) ? T.vaqt : arg.vaqt;
 const sekund = (d) => d.getUTCHours() * 3600 + d.getUTCMinutes() * 60 + d.getUTCSeconds();
 const vaqtSek = VAQT ? VAQT.split(':').reduce((a, x, i) => a + Number(x) * (i ? 60 : 3600), 0) : 0;
 // 23:30 da boshlangan ertalabki video ertangi kunga tegishli (navbat kun bo'yicha)
 const ertaga = VAQT && vaqtSek - sekund(tosh) < -12 * 3600 ? 1 : 0;
+const SANA = new Date(tosh.getTime() + ertaga * 864e5).toISOString().slice(0, 10); // video chiqadigan kun
 const kun = Math.floor(tosh.getTime() / 864e5) + ertaga - 20810; // 2026-12-23 dan beri; har tilda kuniga 1 video
 const NAV = T.navbat;
 const oyin = arg.oyin || NAV[kun % NAV.length];
@@ -43,7 +50,7 @@ const O = T.oyinlar[oyin];
 const ilgak = O.ilgak[nth % O.ilgak.length];
 const CHAQIRIQ = { boshlanish: SOZ.CHAQIRIQ_BOSHLANISHI, ...T.chaqiriq };
 const OVOZ = join(HERE, T.ovoz);
-console.log(`🎬 [${til}] ${O.nom} · ${nth}-video · uslub: ${uslub}`);
+console.log(`🎬 [${til} · ${SANA}] ${O.nom} · ${nth}-video · uslub: ${uslub}`);
 
 // ---------------------------------------------------------------- o'yin kodiga faqat video uchun tuzatishlar (fayllar o'zgarmaydi)
 const PATCH = [
@@ -199,7 +206,33 @@ if (arg.yubor) {
   const m = await tg('getChatMember', fd({ chat_id: SOZ.KANAL, user_id: me.id }));
   if (m.status !== 'administrator' || m.can_post_messages === false) throw new Error(`@${me.username} ${SOZ.KANAL} kanalida admin emas yoki xabar yozish huquqi yo‘q`);
 }
+// ---------------------------------------------------------------- server rejimi
+const KEY = process.env.BOT_TOKEN ? createHmac('sha256', process.env.BOT_TOKEN).update('videozavod').digest('hex') : '';
+const q = `til=${til}&sana=${SANA}`;
+if (SERVER) {
+  if (!KEY) throw new Error('BOT_TOKEN yo‘q (server kaliti shundan olinadi)');
+  if (!arg.darhol) {
+    const r = await fetch(`${SERVER}/api/vz/holat?${q}`, { headers: { 'X-VZ-Key': KEY } });
+    if (!r.ok) throw new Error(`Server: holat ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if ((await r.json()).bor) {
+      console.log(`ℹ️ ${SANA} ${til} videosi serverda allaqachon bor — yasalmadi.`);
+      process.exit(0);
+    }
+  }
+}
 const v = await yasa();
+if (v && SERVER) {
+  const meta = { caption: `🎬 ${til.toUpperCase()} · ${O.nom} · ${v.sec} s · uslub: ${uslub}`, tavsif: T.matn(O), fname: `gamebozor-${til}-${oyin}-${nth}.mp4` };
+  const r = await fetch(`${SERVER}/api/vz/upload?${q}&sec=${v.sec}${arg.darhol ? '&darhol=1' : ''}`, {
+    method: 'PUT',
+    headers: { 'X-VZ-Key': KEY, 'X-VZ-Meta': Buffer.from(JSON.stringify(meta)).toString('base64'), 'Content-Type': 'video/mp4' },
+    body: readFileSync(v.file),
+  });
+  const j = await r.json().catch(() => ({}));
+  if (r.status === 409) console.log(`ℹ️ ${SANA} ${til} videosi serverda allaqachon bor.`);
+  else if (!r.ok) throw new Error(`Server: yuklash ${r.status} ${JSON.stringify(j).slice(0, 200)}`);
+  else console.log(`📤 Serverga yuklandi. Kanalga joylanadi: ${j.vaqt ?? 'darhol'}`);
+}
 if (v && arg.yubor) {
   if (VAQT) {
     let wait = vaqtSek - sekund(new Date(Date.now() + 5 * 3600e3));

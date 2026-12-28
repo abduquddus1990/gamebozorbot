@@ -8,7 +8,7 @@ cd "$ROOT"
 git pull --ff-only
 
 server/.venv/bin/pip install -q -r server/requirements.txt
-(cd server && .venv/bin/python -m tests.test_api && .venv/bin/python -m tests.test_ugc)
+(cd server && .venv/bin/python -m tests.test_api && .venv/bin/python -m tests.test_ugc && .venv/bin/python -m tests.test_videozavod)
 
 # Yangi build'ni alohida papkaga yig'ib, keyin bir zumda almashtiramiz
 cd client

@@ -1,9 +1,12 @@
 name: Video zavod
+# Video shu yerda yasaladi va serverga yuklanadi; @gameyasa ga server o'zi aniq vaqtda joylaydi
+# (vaqtlar: server .env VIDEO_SLOTS = videozavod/sozlama.mjs TILLAR.*.vaqt).
+# Asosiy ishga tushirish: server (GITHUB_TOKEN bo'lsa) vaqtdan 2 soat oldin.
+# Zaxira: quyidagi jadval — GitHub uni 3–6 soat kechiktiradi, shuning uchun 6.5 soat oldin;
+# video serverda allaqachon bo'lsa, ikkinchisi yasalmaydi.
 on:
   schedule:
-    # UTC. GitHub jadvalni 3–6 soatga kechiktiryapti, shuning uchun 6.5 soat oldin boshlanadi;
-    # video tayyor bo'lgach aniq vaqtni (sozlama.mjs → TILLAR.*.vaqt) kutib, keyin yuboradi.
-    - cron: '30 18 * * *' # 23:30 Toshkent -> 06:00 rus
+    - cron: '30 18 * * *' # 23:30 Toshkent -> ertaga 06:00 rus
     - cron: '30 7 * * *' # 12:30 Toshkent -> 19:00 o'zbek
   workflow_dispatch:
     inputs:
@@ -19,18 +22,20 @@ on:
         description: 'Chaqiriq uslubi'
         type: choice
         options: ['', gisht, izoh, naqsh]
-      kut:
-        description: "Shu tilning vaqtini kutsinmi? (yo'q = darhol yuboradi)"
+      darhol:
+        description: "Darhol kanalga (sinov uchun; navbatdagi video o'rnini egallamaydi)"
         type: boolean
         default: false
 concurrency:
-  group: video-${{ github.event.schedule || inputs.til }}
+  group: video-${{ inputs.til || github.event.schedule }}
 permissions:
   contents: read
+env:
+  SERVER: https://oyinmarkaz.duckdns.org
 jobs:
   video:
     runs-on: ubuntu-latest
-    timeout-minutes: 355
+    timeout-minutes: 150
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -41,7 +46,7 @@ jobs:
       - run: npm install --no-audit --no-fund && npx playwright install --with-deps chromium
         working-directory: videozavod
       - run: sudo apt-get install -y -q ffmpeg fonts-noto-color-emoji
-      - name: Yasash va yuborish
+      - name: Yasash va serverga yuklash
         working-directory: videozavod
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
@@ -49,13 +54,22 @@ jobs:
           TIL: ${{ inputs.til }}
           OYIN: ${{ inputs.oyin }}
           USLUB: ${{ inputs.uslub }}
-          KUT: ${{ inputs.kut }}
+          DARHOL: ${{ inputs.darhol }}
         run: |
-          A=(--yubor)
-          [ "$CRON" = "30 18 * * *" ] && A+=(--til=ru --vaqt)
-          [ "$CRON" = "30 7 * * *" ] && A+=(--til=uz --vaqt)
+          set -o pipefail
+          A=("--server=$SERVER")
+          [ "$CRON" = "30 18 * * *" ] && A+=(--til=ru)
+          [ "$CRON" = "30 7 * * *" ] && A+=(--til=uz)
           [ -n "$TIL" ] && A+=("--til=$TIL")
-          [ "$KUT" = "true" ] && A+=(--vaqt)
+          [ "$DARHOL" = "true" ] && A+=(--darhol)
           [ -n "$OYIN" ] && A+=("--oyin=$OYIN")
           [ -n "$USLUB" ] && A+=("--uslub=$USLUB")
-          node yasash.mjs "${A[@]}"
+          node yasash.mjs "${A[@]}" 2>&1 | tee ../vz.log
+      - name: Xatoni adminga yuborish
+        if: failure()
+        env:
+          BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
+        run: |
+          KEY=$(printf videozavod | openssl dgst -sha256 -hmac "$BOT_TOKEN" | awk '{print $NF}')
+          { echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; tail -c 2500 vz.log 2>/dev/null || echo "(log yo'q: yasashdan oldingi qadam yiqildi)"; } \
+            | curl -sS -m 30 -X POST -H "X-VZ-Key: $KEY" --data-binary @- "$SERVER/api/vz/xato" || true

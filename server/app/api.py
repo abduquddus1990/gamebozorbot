@@ -48,7 +48,7 @@ async def cors_mw(request: web.Request, handler):
 @web.middleware
 async def auth_mw(request: web.Request, handler):
     # /api/log — imzosiz ham qabul qilinadi: xato aynan Telegram ma'lumotlari yuklanmay qolganda ham bo'lishi mumkin
-    if not request.path.startswith("/api/") or request.path in ("/api/health", "/api/log", "/api/ugc/legal"):
+    if not request.path.startswith("/api/") or request.path in ("/api/health", "/api/log", "/api/ugc/legal") or request.path.startswith("/api/vz/"):
         return await handler(request)
     cfg = request.app[CFG_KEY]
     init_data = request.headers.get("X-Telegram-Init-Data", "")
@@ -199,6 +199,11 @@ def create_app(cfg: Config, db: DB, svc=None) -> web.Application:
     from .rooms import setup_rooms
 
     setup_rooms(app)
+
+    # Video zavod: GitHub'dan video qabul qiladi (o'z kaliti bilan, initData'siz)
+    from .videozavod import setup_videozavod
+
+    setup_videozavod(app, cfg, db)
 
     from .ugc import Services
     from .ugc_api import setup_ugc

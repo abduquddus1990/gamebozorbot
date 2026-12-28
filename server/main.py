@@ -40,6 +40,9 @@ async def main() -> None:
 
             app[HUB_KEY].notify = room_notifier(bot, config)
             svc.bot = bot
+            from app.videozavod import videozavod_loop
+
+            vz_task = asyncio.create_task(videozavod_loop(app, bot))  # noqa: F841 — havola saqlanadi
             log.info("Bot ishga tushdi")
             await dp.start_polling(bot, handle_signals=False, allowed_updates=dp.resolve_used_update_types())
         else:
