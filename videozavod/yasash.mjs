@@ -7,7 +7,7 @@
                                           --darhol bilan: server vaqtni kutmay darhol joylaydi
    --oyin=ball --raqam=3 --uslub=izoh   — qo'lda tanlash;  --kadr=1,16,19 — faqat rasmlar */
 import { spawn } from 'node:child_process';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { once } from 'node:events';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
@@ -207,13 +207,18 @@ if (arg.yubor) {
   if (m.status !== 'administrator' || m.can_post_messages === false) throw new Error(`@${me.username} ${SOZ.KANAL} kanalida admin emas yoki xabar yozish huquqi yo‘q`);
 }
 // ---------------------------------------------------------------- server rejimi
-const KEY = process.env.BOT_TOKEN ? createHmac('sha256', process.env.BOT_TOKEN).update('videozavod').digest('hex') : '';
+// secret'ga tasodifan bo'sh joy, yangi qator yoki qo'shtirnoq tushib qolsa ham ishlasin
+const TOKEN = (process.env.BOT_TOKEN || '').trim().replace(/^["']|["']$/g, '').trim();
+process.env.BOT_TOKEN = TOKEN;
+const KEY = TOKEN ? createHmac('sha256', TOKEN).update('videozavod').digest('hex') : '';
+// tokenning o'zi emas — faqat solishtirish uchun qisqa iz (bot ID + sha256 boshi)
+const izi = () => `bot ${TOKEN.split(':')[0]}, uzunligi ${TOKEN.length}, sha256 ${createHash('sha256').update(TOKEN).digest('hex').slice(0, 8)}`;
 const q = `til=${til}&sana=${SANA}`;
 if (SERVER) {
   if (!KEY) throw new Error('BOT_TOKEN yo‘q (server kaliti shundan olinadi)');
   if (!arg.darhol) {
     const r = await fetch(`${SERVER}/api/vz/holat?${q}`, { headers: { 'X-VZ-Key': KEY } });
-    if (!r.ok) throw new Error(`Server: holat ${r.status} ${(await r.text()).slice(0, 200)}`);
+    if (!r.ok) throw new Error(`Server: holat ${r.status} ${(await r.text()).slice(0, 200)}${r.status === 401 ? ` — GitHub'dagi BOT_TOKEN: ${izi()}` : ''}`);
     if ((await r.json()).bor) {
       console.log(`ℹ️ ${SANA} ${til} videosi serverda allaqachon bor — yasalmadi.`);
       process.exit(0);

@@ -70,6 +70,6 @@ jobs:
         env:
           BOT_TOKEN: ${{ secrets.BOT_TOKEN }}
         run: |
-          KEY=$(printf videozavod | openssl dgst -sha256 -hmac "$BOT_TOKEN" | awk '{print $NF}')
+          T=$(printf '%s' "$BOT_TOKEN" | tr -d ' \r\n"'"'"); KEY=$(printf videozavod | openssl dgst -sha256 -hmac "$T" | awk '{print $NF}')
           { echo "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"; tail -c 2500 vz.log 2>/dev/null || echo "(log yo'q: yasashdan oldingi qadam yiqildi)"; } \
             | curl -sS -m 30 -X POST -H "X-VZ-Key: $KEY" --data-binary @- "$SERVER/api/vz/xato" || true
